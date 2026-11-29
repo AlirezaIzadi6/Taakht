@@ -24,7 +24,7 @@ Search with an empty Criteria, or with only neighbourhoods, is simply a view of 
 - Matching runs when something changes (event-driven), not on a timer.
 - The trust score only affects ranking: a user with a poor score is pushed down but still matched. A user in very bad standing is suspended later by an admin; it is not automatic.
 - One `MatchFound` per pair of Ads; a later edit does not notify the same pair again.
-- When several matches are found for one Ad at once, Communication sends a single grouped notification ("5 matches were found for your Ad") instead of one per match. The grouping window is not decided.
+- When several matches are found for one Ad at once, Communication sends a single grouped notification ("5 matches were found for your Ad") instead of one per match, using a 30-second batching window and a 15-minute cooldown per Ad (see [communication.md](communication.md)).
 
 ### Minimum Ad
 
@@ -68,7 +68,7 @@ The further apart two compatible categories are in the tree, the lower the score
 
 - The selectable distances for the distance filter are fixed steps: 2, 5, 10 and 20 km.
 - Search results are ordered like a match without distance: category fit, then trust, then the newest Ad first. With no category, trust and newest first.
-- Match notifications are grouped per triggering event: all matches that come out of one publish or one edit go into one notification. Matches that arrive later from other Ads get their own notification. Collecting them over a time window (a digest) is left for when notification volume becomes a problem.
+- Match notifications are grouped by Communication per `(recipient_user_id, own_ad_id)` using a 30-second batching window and a 15-minute cooldown so bursts from newly published or edited Ads do not spam the owner (see [communication.md](communication.md)).
 - A separate, labelled row of broader results in Search is parked (see [parked ideas](../product/parked-ideas.md)); search shows only Ads that fit the user's Criteria.
 - Matches are not stored. `MatchFound` is only an event for the notification. Opening the notification recomputes the Ad's current matches from the index, so a match that stopped fitting after an edit simply disappears. Only the pairs already announced are kept, for the "once per pair" rule.
 
