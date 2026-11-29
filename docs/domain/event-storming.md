@@ -35,7 +35,7 @@ The unified deal service, built as a **Modular Monolith** with two isolated logi
 | Actor | Command | Event | Policy afterwards |
 |---|---|---|---|
 | Requester | `RequestNegotiation` | `NegotiationOpened` | The open-negotiation counter of both Ads goes up by one. One of the 3 rights of the Ad pair (requester's Ad, target Ad) is consumed; if no right is left the command is rejected and only the user sees an error (no event). Proposal version 1 is created with default values. Notification to the Ad owner. |
-| Ad owner | `AcceptNegotiation` | `NegotiationActive` | The negotiation room becomes active and the parties enter the bargaining phase. |
+| Ad owner | `AcceptNegotiation` | `NegotiationAccepted` | The negotiation room becomes active and the parties enter the bargaining phase. |
 | Ad owner | `DeclineNegotiation` | `NegotiationDeclined` | The negotiation is closed and the Ad counters go down. |
 | Either party | `WithdrawNegotiation` | `NegotiationWithdrawn` | The negotiation is cancelled and the Ad counters go down. |
 | System (time) | `ExpireNegotiation` | `NegotiationExpired` | After 3 days without activity, or at the absolute cap of 30 days from opening, the negotiation expires and the counters go down. Activities that extend: acceptance of the negotiation, `ProposalApproved`, and a user's manual edit of the terms. Activities that do not extend: `ApprovalRetracted`, rejecting a revision, the system's `RebaseProposal`, chat, and viewing. Before acceptance the deadline is a fixed 3 days. |
@@ -48,7 +48,7 @@ The unified deal service, built as a **Modular Monolith** with two isolated logi
 
 **Request cap rule (per Ad pair):**
 - Each directed Ad pair (requester's Ad → target Ad) has 3 request rights. Every `RequestNegotiation` consumes one right at the moment it is sent; rejection, expiry and withdrawal add nothing to the counter.
-- On acceptance (`NegotiationActive`) the counter of that pair resets to zero. When either Ad becomes `Closed`, the counter row is deleted.
+- On acceptance (`NegotiationAccepted`) the counter of that pair resets to zero. When either Ad becomes `Closed`, the counter row is deleted.
 - A system cancellation before acceptance (`NegotiationCancelled`, for example the Ad was locked by another negotiation) gives the right back.
 - Only one open negotiation is allowed per Ad pair at a time.
 - The counter is kept in the Negotiation module (Deal) and incremented by an atomic statement (`UPDATE ... SET n = n + 1 WHERE n < 3`) in the same transaction that creates the negotiation; no Saga is needed.
@@ -57,7 +57,7 @@ The unified deal service, built as a **Modular Monolith** with two isolated logi
 - Every proposal has three components: `Proposal = (Ad1_Version + Ad2_Version) + Terms`.
 - Any change to the Ads or to the logistics terms invalidates the current proposal and creates a new one that keeps the unchanged components; all approvals are reset.
 - Double approval is obsolete; each party has exactly one approval (`ProposalApproved`).
-- There is no implicit author approval: every approval is explicit and attached to an immutable proposal. A new proposal has no approval, so a stale approval cannot exist and no separate event is needed for invalidation. Acceptance of the negotiation (`NegotiationActive`) belongs to the negotiation itself and does not change when the proposal changes.
+- There is no implicit author approval: every approval is explicit and attached to an immutable proposal. A new proposal has no approval, so a stale approval cannot exist and no separate event is needed for invalidation. Acceptance of the negotiation (`NegotiationAccepted`) belongs to the negotiation itself and does not change when the proposal changes.
 - The gap between an Ad edit and `AdEdited` reaching Deal (Kafka) is closed by the lock: `ClaimLock` carries the agreed version of both Ads, and Ad grants the lock only if that version is still the latest; otherwise `VersionChanged` is returned and `RebaseProposal` runs.
 
 ### 2.2. Swap module (physical exchange and handover)
@@ -115,7 +115,7 @@ This cluster is a downstream listener (Conformist / Translator) of the core syst
 
 | Actor | Command | Event | Policy afterwards |
 |---|---|---|---|
-| System (reacting to domain events) | `DispatchNotification` | `NotificationDispatched` | Events such as `MatchFound`, `NegotiationOpened`, `NegotiationActive`, `ProposalRevised`, `SwapCreated`, `PaymentTimedOut`, `SwapCompleted`, `NegotiationCancelled` and `AdHidden` (reason: cap) are translated to text and sent through `NotificationProvider` (Divar's messaging system). |
+| System (reacting to domain events) | `DispatchNotification` | `NotificationDispatched` | Events such as `MatchFound`, `NegotiationOpened`, `NegotiationAccepted`, `ProposalRevised`, `SwapCreated`, `PaymentTimedOut`, `SwapCompleted`, `NegotiationCancelled` and `AdHidden` (reason: cap) are translated to text and sent through `NotificationProvider` (Divar's messaging system). |
 | User | `MarkNotificationAsRead` | `NotificationRead` | Read state in the UI only. |
 
 ### 4.2. Chat

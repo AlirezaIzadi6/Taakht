@@ -155,7 +155,7 @@ In Phase 1, Communication subscribes to `matching.events` and `deal.events` (and
 |---|---|---|---|---|
 | **Matching** | `MatchFound` | Owners of both Ads | New swap match(es) found for your Ad | Grouped via `MatchBatch` + pair-deduped. |
 | **Deal (Negotiation)** | `NegotiationOpened` | Target Ad owner | New swap request received | Instant. |
-| **Deal (Negotiation)** | `NegotiationActive` | Requester | Your swap request was accepted | Instant. |
+| **Deal (Negotiation)** | `NegotiationAccepted` | Requester | Your swap request was accepted | Instant. |
 | **Deal (Negotiation)** | `NegotiationDeclined` | Requester | Your swap request was declined | Instant. |
 | **Deal (Negotiation)** | `ProposalRevised` | Counterparty (both on Ad-change rebase) | Deal terms updated, or proposal rebased after an Ad edit | Includes reason when triggered by `RebaseProposal`. |
 | **Deal (Negotiation)** | `NegotiationWithdrawn` | Counterparty | The other party withdrew from negotiation | Instant. |

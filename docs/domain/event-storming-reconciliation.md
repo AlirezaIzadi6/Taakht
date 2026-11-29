@@ -19,7 +19,7 @@ Source: the "incomplete ES list" from the 2 Mehr meeting (34 sentences, user lev
 | 9 | Create an Ad | `AdCreated` (+ `AdPublished`) | ✓ |
 | 10 | Edit an Ad | `AdEdited` (→ new `AdVersion`) | ✓ |
 | 11 | Submit a negotiation offer | `NegotiationOpened` (following `RequestNegotiation`) | ✓ |
-| 12 | Accept a negotiation offer | `NegotiationActive` (following `AcceptNegotiation`) | ✓ |
+| 12 | Accept a negotiation offer | `NegotiationAccepted` (following `AcceptNegotiation`) | ✓ |
 | 13 | A new negotiation is created | `NegotiationOpened` | ✓ |
 | 14 | A negotiation expires | `NegotiationExpired` | ✓ |
 | 15 | The number of concurrent negotiations reaches the cap | `AdHidden` with reason cap (the Ad's open-negotiation counter reached 10 → Ad automatically `Hidden` + system flag `system_hold`, notification to its owner) | + |
