@@ -1,0 +1,189 @@
+syntax = "proto3";
+
+package taakht.communication.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// CommunicationService manages Ad-scoped 1-to-1 chats and user notifications.
+// The caller is the user in the x-user-id metadata key, set by the edge from
+// the verified JWT.
+service CommunicationService {
+  // StartChat opens a Chat for (ad_id, caller, recipient_user_id) or returns
+  // the existing Chat if one already exists.
+  rpc StartChat(StartChatRequest) returns (StartChatResponse) {
+    option (google.api.http) = {
+      post: "/v1/communication/chats"
+      body: "*"
+    };
+  }
+
+  // ListChats returns all chats the calling user participates in.
+  rpc ListChats(ListChatsRequest) returns (ListChatsResponse) {
+    option (google.api.http) = {
+      get: "/v1/communication/chats"
+    };
+  }
+
+  // ListMessages returns messages in a Chat ordered by sequence number.
+  rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse) {
+    option (google.api.http) = {
+      get: "/v1/communication/chats/{chat_id}/messages"
+    };
+  }
+
+  // SendMessage appends a text message to a Chat.
+  rpc SendMessage(SendMessageRequest) returns (SendMessageResponse) {
+    option (google.api.http) = {
+      post: "/v1/communication/chats/{chat_id}/messages"
+      body: "*"
+    };
+  }
+
+  // ReadMessages advances the caller's read cursor in a Chat.
+  rpc ReadMessages(ReadMessagesRequest) returns (ReadMessagesResponse) {
+    option (google.api.http) = {
+      post: "/v1/communication/chats/{chat_id}/read"
+      body: "*"
+    };
+  }
+
+  // ListNotifications returns the calling user's persisted notifications.
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse) {
+    option (google.api.http) = {
+      get: "/v1/communication/notifications"
+    };
+  }
+
+  // MarkNotificationAsRead marks a notification as Read for the calling user.
+  rpc MarkNotificationAsRead(MarkNotificationAsReadRequest) returns (MarkNotificationAsReadResponse) {
+    option (google.api.http) = {
+      post: "/v1/communication/notifications/{notification_id}/read"
+      body: "*"
+    };
+  }
+}
+
+// NotificationState represents the read lifecycle of a Notification.
+enum NotificationState {
+  NOTIFICATION_STATE_UNSPECIFIED = 0;
+  NOTIFICATION_STATE_UNREAD = 1;
+  NOTIFICATION_STATE_READ = 2;
+}
+
+// NotificationType classifies why a Notification was generated.
+enum NotificationType {
+  NOTIFICATION_TYPE_UNSPECIFIED = 0;
+  NOTIFICATION_TYPE_MATCH_FOUND = 1;
+  NOTIFICATION_TYPE_NEGOTIATION_OPENED = 2;
+  NOTIFICATION_TYPE_NEGOTIATION_ACCEPTED = 3;
+  NOTIFICATION_TYPE_NEGOTIATION_DECLINED = 4;
+  NOTIFICATION_TYPE_PROPOSAL_REVISED = 5;
+  NOTIFICATION_TYPE_PROPOSAL_REBASED = 6;
+  NOTIFICATION_TYPE_NEGOTIATION_WITHDRAWN = 7;
+  NOTIFICATION_TYPE_NEGOTIATION_EXPIRED = 8;
+  NOTIFICATION_TYPE_NEGOTIATION_CANCELLED = 9;
+  NOTIFICATION_TYPE_SWAP_CREATED = 10;
+  NOTIFICATION_TYPE_PAYMENT_TIMED_OUT = 11;
+  NOTIFICATION_TYPE_SWAP_CANCELLED = 12;
+  NOTIFICATION_TYPE_SWAP_COMPLETED = 13;
+}
+
+// Chat represents a 1-to-1 conversation scoped to an Ad.
+message Chat {
+  string id = 1;
+  string ad_id = 2;
+  string participant_a = 3;
+  string participant_b = 4;
+  int64 latest_seq = 5;
+  int64 unread_count = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// Message represents an immutable text message inside a Chat.
+message Message {
+  string id = 1;
+  string chat_id = 2;
+  int64 seq = 3;
+  string sender_id = 4;
+  string body = 5;
+  google.protobuf.Timestamp sent_at = 6;
+}
+
+// Notification represents a persisted user alert.
+message Notification {
+  string id = 1;
+  string recipient_user_id = 2;
+  NotificationType type = 3;
+  string title = 4;
+  string body = 5;
+  string reference_id = 6;
+  NotificationState state = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp read_at = 9;
+}
+
+message StartChatRequest {
+  string ad_id = 1;
+  string recipient_user_id = 2;
+}
+
+message StartChatResponse {
+  Chat chat = 1;
+  bool created = 2;
+}
+
+message ListChatsRequest {}
+
+message ListChatsResponse {
+  repeated Chat chats = 1;
+}
+
+message ListMessagesRequest {
+  string chat_id = 1;
+  // Optional sequence cursor: returns messages with seq > after_seq.
+  int64 after_seq = 2;
+  int32 limit = 3;
+}
+
+message ListMessagesResponse {
+  repeated Message messages = 1;
+}
+
+message SendMessageRequest {
+  string chat_id = 1;
+  string body = 2;
+}
+
+message SendMessageResponse {
+  Message message = 1;
+}
+
+message ReadMessagesRequest {
+  string chat_id = 1;
+  int64 up_to_seq = 2;
+}
+
+message ReadMessagesResponse {
+  int64 last_read_seq = 1;
+}
+
+message ListNotificationsRequest {
+  bool unread_only = 1;
+  int32 limit = 2;
+  string page_token = 3;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  string next_page_token = 2;
+}
+
+message MarkNotificationAsReadRequest {
+  string notification_id = 1;
+}
+
+message MarkNotificationAsReadResponse {
+  Notification notification = 1;
+}

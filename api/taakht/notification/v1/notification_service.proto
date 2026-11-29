@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package taakht.notification.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// NotificationService is the internal NotificationProvider adapter contract
+// implemented in Phase 1 by the notification mock (src/mocks/notification).
+service NotificationService {
+  // SendNotification delivers a notification to an external channel idempotently.
+  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse);
+
+  // ListDeliveries returns recorded deliveries for demo and test inspection.
+  rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse);
+}
+
+// DeliveryRecord represents a notification accepted by the NotificationProvider.
+message DeliveryRecord {
+  string delivery_id = 1;
+  string idempotency_key = 2;
+  string recipient_user_id = 3;
+  string title = 4;
+  string body = 5;
+  string category = 6;
+  string reference_id = 7;
+  google.protobuf.Timestamp delivered_at = 8;
+}
+
+message SendNotificationRequest {
+  string idempotency_key = 1;
+  string recipient_user_id = 2;
+  string title = 3;
+  string body = 4;
+  string category = 5;
+  string reference_id = 6;
+}
+
+message SendNotificationResponse {
+  string delivery_id = 1;
+  bool accepted = 2;
+}
+
+message ListDeliveriesRequest {
+  string recipient_user_id = 1;
+  int32 limit = 2;
+  string page_token = 3;
+}
+
+message ListDeliveriesResponse {
+  repeated DeliveryRecord deliveries = 1;
+  string next_page_token = 2;
+}

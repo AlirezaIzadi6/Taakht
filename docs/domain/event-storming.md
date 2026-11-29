@@ -139,7 +139,7 @@ Bookmark and watch are the same thing.
 | User | `EnableWatchNotifications` / `DisableWatchNotifications` | `WatchNotificationsEnabled` / `WatchNotificationsDisabled` | |
 | System (reacting to `AdEdited`, `AdHidden`, `AdClosed`, ...) | `DispatchNotification` | `NotificationDispatched` | Only to watchers who have notifications on. |
 
-Chat respects blocking: `SendMessage` between two blocked users is refused (see the Reputation & Trust cluster).
+Chat respects blocking: `SendMessage` between two blocked users is refused (see the Reputation & Trust cluster). *(Postponed beyond Phase 1; see [communication.md](communication.md).)*
 
 ---
 

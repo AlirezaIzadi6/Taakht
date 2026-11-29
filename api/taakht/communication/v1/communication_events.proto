@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package taakht.communication.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Events published by the Communication service on the communication.events topic.
+// Chat events use chat_id as the partition key; notification events use
+// recipient_user_id as the partition key.
+
+// ChatStarted is emitted when a new Chat is created for (ad_id, participant_a, participant_b).
+message ChatStarted {
+  string chat_id = 1;
+  string ad_id = 2;
+  string participant_a = 3;
+  string participant_b = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+}
+
+// MessageSent is emitted when a participant appends a message to a Chat.
+message MessageSent {
+  string chat_id = 1;
+  string message_id = 2;
+  int64 seq = 3;
+  string sender_id = 4;
+  string recipient_id = 5;
+  string body_preview = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// MessageRead is emitted when a participant's read progress advances in a Chat.
+message MessageRead {
+  string chat_id = 1;
+  string reader_id = 2;
+  int64 last_read_seq = 3;
+  google.protobuf.Timestamp occurred_at = 4;
+}
+
+// NotificationDispatched is emitted when a notification is persisted and sent to NotificationProvider.
+message NotificationDispatched {
+  string notification_id = 1;
+  string recipient_user_id = 2;
+  string notification_type = 3;
+  string reference_id = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+}
+
+// NotificationRead is emitted when a recipient marks an Unread notification as Read.
+message NotificationRead {
+  string notification_id = 1;
+  string recipient_user_id = 2;
+  google.protobuf.Timestamp occurred_at = 3;
+}
