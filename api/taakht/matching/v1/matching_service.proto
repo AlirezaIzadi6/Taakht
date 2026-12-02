@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package taakht.matching.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+// MatchingService provides one-way ad search and on-demand two-way match
+// recomputation over the Elasticsearch matching index.
+// When authenticated, caller identity arrives via the x-user-id metadata key.
+service MatchingService {
+  // SearchAds performs a one-way search/browse over published Ads using ad-hoc Criteria.
+  rpc SearchAds(SearchAdsRequest) returns (SearchAdsResponse) {
+    option (google.api.http) = {
+      get: "/v1/matching/search"
+    };
+  }
+
+  // FindMatchesForAd recomputes current two-way matches for the given Ad from the index.
+  rpc FindMatchesForAd(FindMatchesForAdRequest) returns (FindMatchesForAdResponse) {
+    option (google.api.http) = {
+      get: "/v1/matching/ads/{ad_id}/matches"
+    };
+  }
+}
+
+// MatchedAdSummary is a lightweight projection of an indexed Ad returned by search and match queries.
+message MatchedAdSummary {
+  string ad_id = 1;
+  string owner_id = 2;
+  int32 version = 3;
+  string category_id = 4;
+  string city_id = 5;
+  string neighbourhood_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+// Request to search or browse published Ads in a city.
+message SearchAdsRequest {
+  // Required target city identifier.
+  string city_id = 1;
+  // Optional target category identifiers (empty means any category).
+  repeated string category_ids = 2;
+  // Optional target neighbourhood identifiers (empty means the entire city).
+  repeated string neighbourhood_ids = 3;
+  // Opaque pagination cursor returned by a previous SearchAds call.
+  string page_token = 4;
+  // Maximum number of results to return (default 20, max 100).
+  int32 limit = 5;
+}
+
+// Response containing ranked Ads matching the search criteria.
+message SearchAdsResponse {
+  repeated MatchedAdSummary ads = 1;
+  string next_page_token = 2;
+}
+
+// Request to recompute live two-way matches for an Ad.
+message FindMatchesForAdRequest {
+  // Identifier of the Ad to find mutual matches for.
+  string ad_id = 1;
+  // Opaque pagination cursor returned by a previous FindMatchesForAd call.
+  string page_token = 2;
+  // Maximum number of results to return (default 20, max 100).
+  int32 limit = 3;
+}
+
+// Response containing ranked mutual matches for the requested Ad.
+message FindMatchesForAdResponse {
+  repeated MatchedAdSummary matches = 1;
+  string next_page_token = 2;
+}

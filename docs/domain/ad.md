@@ -24,7 +24,7 @@ Key responsibilities:
 | **Ad** | Aggregate Root | The persistent advertisement of an item, with a stable `id` and an incrementing `version`. Belongs to a single user (`owner_id`) and exactly one city. |
 | **AdVersion** | Value Object / Snapshot | An immutable record of an Ad's content at a specific version number. Created on initial creation (`version=1`) and incremented on every edit. |
 | **Item ("I have")** | Entity Component | The item being offered. Requires a category (from Taxonomy) and a neighbourhood (which implies the city). Description and photos (referencing Divar) are optional. |
-| **Criteria ("I want")** | Value Object | What the owner seeks in exchange: target categories (empty means any), target neighbourhoods (empty means whole city), and an optional maximum distance (2, 5, 10, or 20 km). Item value and price are excluded in Phase 1. |
+| **Criteria ("I want")** | Value Object | What the owner seeks in exchange: target categories (empty means any), target neighbourhoods (empty means whole city), and an optional maximum distance (2, 5, or 10 km). Item value and price are excluded in Phase 1. |
 | **ClaimLock** | Command / Transaction | Synchronous atomic locking of two Ads in one database transaction, ensuring neither Ad has been locked by another swap or modified since the agreement was reached. |
 
 ---

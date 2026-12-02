@@ -1,78 +1,176 @@
-# Matching rules
+# Matching Domain Design
 
-Working document for what a match is in the Matching context. Decisions are recorded as they are made; open points are listed at the end. Terms are defined in [ubiquitous-language.md](ubiquitous-language.md); events and commands in [event-storming.md](event-storming.md).
+This document specifies the domain model, invariants, state machines, matching/scoring rules, and communication contracts for the **Matching** service in Taakht. Terms follow [ubiquitous-language.md](ubiquitous-language.md) and [event-storming.md](event-storming.md); architecture decisions follow [ADR 0019](../adr/0019-use-elasticsearch-for-the-matching-index.md), [context-map.md](context-map.md), and [architecture-overview.md](../architecture/architecture-overview.md).
 
-## Match versus Search
+---
 
-Both live in the Matching service and use the same engine (Elasticsearch over the Ad index), but they are different capabilities.
+## 1. Overview and Responsibility
+
+The Matching service is a **Core Context** implemented in Go with **Elasticsearch** as its derived search and matching index and **PostgreSQL** for durable pair-deduplication and index state. It is a downstream listener (**Conformist**) of `ad.events` and publishes `MatchFound` events to `matching.events`.
+
+Key responsibilities:
+- **Index Synchronization:** Maintaining a derived index of `Published` (and non-locked, non-closed) Ads from `ad.events`, immediately removing Ads that are hidden, locked, or closed.
+- **Two-Way Matching:** Evaluating mutual compatibility ("I have" $\leftrightarrow$ "I want") whenever an Ad is published, edited, or released from a lock, and emitting `MatchFound` once per Ad pair.
+- **One-Way Search / Browse:** Answering synchronous user search queries (`SearchAds`) over active Ads using ad-hoc `Criteria` (no stored item required).
+- **Live Match Recomputation:** Answering synchronous queries (`FindMatchesForAd`) to recompute current two-way matches for an Ad on demand when a user opens a match notification.
+
+---
+
+## 2. Ubiquitous Language & Core Concepts
+
+| Term | Kind | Definition |
+|---|---|---|
+| **IndexedAd** | Derived Read Model | A projection of a `Published` Ad's matching-relevant attributes (`ad_id`, `owner_id`, `version`, `city_id`, "I have" category & neighbourhood, "I want" `Criteria`, `created_at`). |
+| **Criteria** | Value Object | What someone is looking for: `target_category_ids` (empty means any), `target_neighbourhood_ids` (empty means the whole city), and an optional `max_distance_km` (`2`, `5`, or `10`). Stored on an Ad as its "I want" side; passed ad-hoc in `SearchAds`. |
+| **AnnouncedMatch** | Aggregate Root | A durable record of a canonical unordered Ad pair `(ad_a_id, ad_b_id)` (`ad_a_id < ad_b_id`) for which `MatchFound` has already been emitted, enforcing the "once per pair" rule. |
+| **AdIndexState** | Entity | Local lifecycle and version state tracked per `ad_id` (`state`, `version`) to keep the derived index consistent under out-of-order events. |
+| **ReferenceData** | Domain Reference | Static/slow-changing taxonomy data held in service memory: the category tree, city/neighbourhood mappings, and the precomputed pairwise neighbourhood distance matrix. |
+
+---
+
+## 3. Match versus Search
+
+Both capabilities live in Matching and query the same index, but their semantics differ:
 
 | | **Match** | **Search / Browse** |
 |---|---|---|
-| Who starts it | The system, when an Ad is published or edited (also when an Ad is reinstated or a lock is released) | The user, when they search |
-| Input | The "I want" side (Criteria) stored in the Ad | An ad-hoc Criteria that is not stored |
-| "I have" side | Required: it must say something, even something very general | Not required |
-| "I want" side | Optional; empty means "anything" | Optional; may be completely empty |
-| Direction | Two-way: each side must fit the other | One-way: a filter over the index |
-| Result | `MatchFound` and a notification | A list on screen only |
+| **Trigger** | Event-driven (`AdPublished`, `AdEdited`, `ExclusiveLockReleased`), or `FindMatchesForAd` on notification open | Synchronous user request (`SearchAds`) |
+| **Input** | Stored Ad ("I have" + "I want" `Criteria`) | Ad-hoc `Criteria` (not stored) + required `city_id` |
+| **"I have" side** | Required (`category_id`, `neighbourhood_id`) | Not present |
+| **"I want" side** | Optional; empty means "anything" | Optional; empty means browse all Ads in the city |
+| **Direction** | **Two-way:** each Ad's "I have" must fit the other's "I want" | **One-way:** filter over active Ads |
+| **Distance** | Used in both filter (`max_distance_km`) and ranking (closeness) | Not applicable (no "my item") |
+| **Result** | `MatchFound` event (once per pair) + live list via `FindMatchesForAd` | Ranked list on screen only |
 
-Search with an empty Criteria, or with only neighbourhoods, is simply a view of the index; it is not matching.
+---
 
-## Decisions so far
+## 4. Aggregates and Invariants
 
-- An Ad has an "I have" side and an "I want" side (Criteria). Item value and price are not part of the first version (see [parked ideas](../product/parked-ideas.md)); Criteria is categories and neighbourhoods only.
-- An empty "I want" means "anything": the Ad matches every Ad whose own "I want" accepts its item. Two-way checking still applies.
-- Matching runs when something changes (event-driven), not on a timer.
-- The trust score only affects ranking: a user with a poor score is pushed down but still matched. A user in very bad standing is suspended later by an admin; it is not automatic.
-- One `MatchFound` per pair of Ads; a later edit does not notify the same pair again.
-- When several matches are found for one Ad at once, Communication sends a single grouped notification ("5 matches were found for your Ad") instead of one per match, using a 30-second batching window and a 15-minute cooldown per Ad (see [communication.md](communication.md)).
+### 4.1 The `AnnouncedMatch` Aggregate
 
-### Minimum Ad
+```
++-------------------------------------------------------+
+| AnnouncedMatch (Aggregate Root)                       |
+|   ad_a_id: UUID  (canonical: ad_a_id < ad_b_id)       |
+|   ad_b_id: UUID                                       |
+|   announced_at: Timestamp                             |
++-------------------------------------------------------+
+```
 
-- "I have": a category (it can be very general) and the neighbourhood of the item are required. The neighbourhood is mandatory, so the distance can always be computed and the city is known. Description and photos are optional (claim checklists are postponed to Phase 2; see [parked ideas](../product/parked-ideas.md)).
-- "I want": nothing is required. The city is the item's city (one city per Ad), so Criteria needs no city of its own; categories, neighbourhoods and the distance filter are optional.
-- This replaces the earlier "minimum filter" rule (at least one filter plus an explicit "show me" tick).
-- In a search there is no item, so the user picks the city; everything else is optional.
+Matches themselves are **not** stored; only the fact that a pair has been announced is persisted so service restarts or index rebuilds never re-notify the same pair.
 
-### Categories
+### 4.2 Domain Invariants
 
-Categories form a tree (Divar's taxonomy). Two categories are compatible if they are the same or one is an ancestor of the other; categories in separate branches never match.
+#### A. Minimum Ad & Scope Invariants
+1. **Mandatory "I have":** An indexed Ad always has a `category_id` and a `neighbourhood_id` (which determines its single `city_id`).
+2. **Single-City Boundary:** Matching and Search never cross cities. Both sides of a match must share the same `city_id`.
+3. **Optional "I want" (`Criteria`):** Empty `target_category_ids` means any category; empty `target_neighbourhood_ids` means the entire city; `max_distance_km` is optional and restricted to `{2, 5, 10}`.
 
-| "I have" | "I want" | Match? |
-|---|---|---|
-| `cooking-utensils` | `cooking-utensils` | Yes (same) |
-| `cooking-utensils` | `home-kitchen` | Yes: cookware is under home and kitchen; no penalty |
-| `home-kitchen` | `cooking-utensils` | Yes, with a lower score: the owner was general and it may or may not be cookware |
-| `cooking-utensils` | `home-catering` | No: siblings under `kitchen-utensils`, neither is ancestor of the other |
-| `book-student-literature` | `toolbox` | No (separate branches) |
+#### B. Matching & Pair Invariants
+4. **No Self-Match:** An Ad never matches itself, and two Ads owned by the same `owner_id` never match (`candidate.owner_id != target.owner_id`).
+5. **Two-Way Mutual Fit:** A pair `(A, B)` is a match if and only if $A$ fits $B$'s `Criteria` **and** $B$ fits $A$'s `Criteria`, including category tree compatibility, neighbourhood filters, and both sides' `max_distance_km` limits.
+6. **Once-Per-Pair Notification:** A canonical pair `(ad_a_id, ad_b_id)` (`ad_a_id < ad_b_id`) emits `MatchFound` at most once. Later `AdEdited` events on either Ad do not re-emit `MatchFound` for an already-announced pair.
+7. **On-Demand Recomputation:** `FindMatchesForAd` recomputes matches live from the index; if an edit breaks compatibility, the pair disappears from the returned list without needing a `MatchRemoved` event.
 
-The further apart two compatible categories are in the tree, the lower the score. An empty "I want" accepts every category.
+#### C. Index Consistency Invariants
+8. **Active-Only Index:** Only Ads in `Published` state exist in the matching index. `Hidden`, `Locked`, and `Closed` Ads are immediately removed.
+9. **Monotonic Version Guard:** An incoming `AdPublished` or `AdEdited` event older than the Ad's latest recorded `version` is ignored as stale, preventing out-of-order redeliveries from resurrecting a locked or closed Ad.
 
-### Location
+---
 
-- An Ad has exactly one neighbourhood for the item itself.
-- One city per Ad and per Criteria. Inter-city exchange is parked (see [parked ideas](../product/parked-ideas.md)): it brings lockers that exist in some cities only, conditional delivery options and more.
-- Neighbourhoods in Criteria are optional: none chosen means the whole city (like Divar).
-- In a match, chosen neighbourhoods are a filter: the other item must be inside them (the whole city if none are chosen). Distance also adds to the score: the distance between the two items' neighbourhoods, smaller is better.
-- An optional maximum-distance filter (for example within 5 or 10 km of the item's neighbourhood) can be used instead of, or together with, chosen neighbourhoods. When both are set, a candidate must satisfy both. Neighbourhoods outside the chosen distance are not offered in the neighbourhood list. This replaces the earlier decision of "no maximum-distance filter".
-- Distances between neighbourhoods come from a precomputed matrix, so a neighbourhood is either inside or outside a given distance. How the matrix is computed (distance between centres, or between the nearest borders so that a partly covered neighbourhood counts as inside) depends on the data we have and is decided later; the design does not change. For the first version the matrix uses distances between neighbourhood centres; a polygon-based matrix is parked (see [parked ideas](../product/parked-ideas.md)).
-- In a search there is no "my item", so there is no distance (neither score nor distance filter); chosen neighbourhoods are only a filter.
+## 5. States, Transitions, and Lifecycle
 
-### Scoring
+### 5.1 Indexed Ad Lifecycle (Derived Read Model)
 
-- A pair is a match if it passes the filters (compatible categories, location, the optional distance filter, no block); the score only orders matches. There is no minimum score.
-- Three factors: category fit, closeness of the two items' neighbourhoods, and the other party's trust score.
-- Category fit is computed per direction, and each viewer ranks by their own direction: how well the other Ad's "I have" fits my "I want". Whoever wants "tools" sees a drill near the top, while whoever wants "drill" sees a general "tools" Ad lower. The pair is still a match for both (both directions pass the filters). Closeness is the same for both viewers; trust is the other party's.
-- Priority for each viewer: category fit first, then closeness, then trust, which only separates matches that are otherwise about equal. The weights are configurable so they can be tuned with real data.
+Matching maintains a derived view of each Ad's visibility in the index (`NotIndexed` $\leftrightarrow$ `Indexed`):
 
-### Other decisions
+```
+                    AdPublished
+  +--------------+ ------------------------------------------> +-----------+
+  |  NotIndexed  |                                             |  Indexed  |
+  +--------------+ <------------------------------------------ +-----------+
+         ^           AdHidden / ExclusiveLockAcquired / AdClosed     |  ^
+         |                                                           |  |
+         +--- ExclusiveLockReleased (if previous_state == Published) +--+
+                                                            AdEdited (re-index)
+```
 
-- The selectable distances for the distance filter are fixed steps: 2, 5, 10 and 20 km.
-- Search results are ordered like a match without distance: category fit, then trust, then the newest Ad first. With no category, trust and newest first.
-- Match notifications are grouped by Communication per `(recipient_user_id, own_ad_id)` using a 30-second batching window and a 15-minute cooldown so bursts from newly published or edited Ads do not spam the owner (see [communication.md](communication.md)).
-- A separate, labelled row of broader results in Search is parked (see [parked ideas](../product/parked-ideas.md)); search shows only Ads that fit the user's Criteria.
-- Matches are not stored. `MatchFound` is only an event for the notification. Opening the notification recomputes the Ad's current matches from the index, so a match that stopped fitting after an edit simply disappears. Only the pairs already announced are kept, for the "once per pair" rule.
+| Current State | Consumed Event | Target State | Action in Matching | Emitted Event |
+|---|---|---|---|---|
+| *Any* | `AdPublished` | `Indexed` | Index Ad; run two-way match | `MatchFound` (per new pair) |
+| `Indexed` | `AdEdited` | `Indexed` | Update indexed Ad with new version; run two-way match | `MatchFound` (per new pair only) |
+| `NotIndexed` | `AdEdited` | `NotIndexed` | Record latest version only; do not index | *None* |
+| `Indexed` | `AdHidden` | `NotIndexed` | Remove Ad from index | *None* |
+| `Indexed` | `ExclusiveLockAcquired` | `NotIndexed` | Remove locked Ad from index | *None* |
+| `NotIndexed` | `ExclusiveLockReleased` | `Indexed` / `NotIndexed` | Check current Ad state via `AdService.GetAd`; if `Published`, re-index and run two-way match | `MatchFound` (per new pair) |
+| *Any* | `AdClosed` | `NotIndexed` | Remove Ad from index; optionally prune `AnnouncedMatch` records | *None* |
 
-## Open points
+### 5.2 `AnnouncedMatch` Lifecycle
 
+| Current State | Trigger | Target State | Emitted Event | Notes |
+|---|---|---|---|---|
+| *None* | Two-way match discovers `(ad_a_id, ad_b_id)` | `Announced` | `MatchFound` | Canonical order `ad_a_id < ad_b_id`; idempotent creation. |
+| `Announced` | Subsequent `AdEdited` / `AdPublished` matches same pair | `Announced` | *None* | Suppressed; no repeat notification. |
+| `Announced` | `AdClosed` on either Ad | *Pruned* | *None* | Optional housekeeping; closed Ads can never match again. |
 
-- Where the neighbourhood centres (and the neighbourhood list) come from. For the demo, a small seeded dataset.
+---
+
+## 6. Matching Rules & Ranking Model
+
+### 6.1 Category Compatibility
+Categories form a tree (Divar's taxonomy). Two categories are compatible if they are the same or one is an ancestor of the other; siblings and separate branches never match.
+- **Forward check:** Candidate's "I have" category must equal or be a descendant of at least one category in the target's `Criteria` (or any category when `target_category_ids` is empty).
+- **Reverse check:** Target's "I have" category must equal or be a descendant of at least one category in the candidate's `Criteria` (or any category when empty).
+
+### 6.2 Location & Distance Filtering
+Distances between neighbourhoods within a city come from a precomputed matrix (between neighbourhood centres in Phase 1).
+- **Forward location check:** Candidate's neighbourhood must be inside the target's `target_neighbourhood_ids` (whole city if empty) **and** within `target.max_distance_km` (if set).
+- **Reverse location check:** Target's neighbourhood must be inside the candidate's `target_neighbourhood_ids` (whole city if empty) **and** within `candidate.max_distance_km` (if set).
+
+### 6.3 Blended Scoring Model
+All scoring weights are configurable so they can be tuned with real traffic. Instead of rigid non-overlapping tiers, Phase 1 uses **blended additive weights** so strong closeness or freshness can compensate for a one-step broader category or slightly farther distance:
+- **Two-Way Match Scoring:** Combines **Category fit** (tree distance in the viewer's direction: exact > child > grandchild > deeper/wildcard), **Closeness** (distance bucket between the two neighbourhoods: same neighbourhood > 2 km > 5 km > 10 km > >10 km), and **Recency** (time decay on `created_at`, favouring newer active Ads).
+- **One-Way Search Scoring (`SearchAds`):** Combines **Category fit** (when `category_ids` is provided) and **Recency** (no distance, since there is no "my item"). When `category_ids` is empty, results are ordered by **Recency** (newest first).
+
+---
+
+## 7. Service API Contracts (`matching_service.proto`)
+
+Public endpoints are exposed through the Envoy gateway (`/v1/matching/...`) under package `taakht.matching.v1`. When authenticated, caller identity arrives via `x-user-id` metadata.
+
+- **`SearchAds(SearchAdsRequest) -> SearchAdsResponse`** (`GET /v1/matching/search`)
+  - One-way search/browse over `IndexedAd` documents.
+  - Request: `city_id` (required), `repeated string category_ids` (optional), `repeated string neighbourhood_ids` (optional), `page_token` (optional), `limit` (optional, default 20, max 100).
+  - Excludes caller's own Ads when `x-user-id` is present.
+  - Response: ranked list of `MatchedAdSummary` (`ad_id`, `owner_id`, `version`, `category_id`, `city_id`, `neighbourhood_id`, `created_at`) and `next_page_token`. Raw internal scores are never exposed to clients.
+- **`FindMatchesForAd(FindMatchesForAdRequest) -> FindMatchesForAdResponse`** (`GET /v1/matching/ads/{ad_id}/matches`)
+  - Recomputes current two-way matches for `ad_id` on demand (used when opening a match notification or viewing matches for an Ad).
+  - Request: `ad_id` (required), `page_token` (optional), `limit` (optional, default 20, max 100).
+  - Response: ranked list of `MatchedAdSummary` and `next_page_token`.
+
+---
+
+## 8. Kafka Domain Events (`matching_events.proto`)
+
+Matching publishes events to the `matching.events` topic under package `taakht.matching.v1`. The partition key is the canonical pair key `ad_a_id:ad_b_id` (where `ad_a_id < ad_b_id`), matching the `AnnouncedMatch` aggregate ID and preventing hot-partition skew.
+
+| Event Message | Trigger | Key Payload Fields | Downstream Reaction |
+|---|---|---|---|
+| **`MatchFound`** | New two-way match discovered for an unannounced canonical pair `(ad_a_id, ad_b_id)` | `match_id`, `ad_a_id`, `ad_a_owner_id`, `ad_b_id`, `ad_b_owner_id`, `occurred_at` | Communication batches and notifies both Ad owners via `MatchBatch`. |
+
+---
+
+## 9. Alignment with Phase 1 Scope & Later Phases
+
+- **Phase 1 Implementation:**
+  - Consuming `ad.events` (`AdPublished`, `AdEdited`, `AdHidden`, `ExclusiveLockAcquired`, `ExclusiveLockReleased`, `AdClosed`).
+  - Elasticsearch index of active Ads with two-way matching (blended category fit + closeness + recency), one-way `SearchAds` (category fit + recency), and live `FindMatchesForAd`.
+  - Durable `AnnouncedMatch` ("once per pair") and `AdIndexState` store.
+  - In-memory category tree and neighbourhood distance matrix loaded from Taxonomy.
+- **Postponed to Later Phases:**
+  - **Trust Score Ranking (`TrustScoreUpdated`):** Consuming trust scores from Reputation to include `trust` as a ranking factor in Match and Search.
+  - **Additional Ranking Signals:** Open negotiation count and photo count as scoring factors.
+  - **Two-Way User Blocking (`UserBlocked` / `UserUnblocked`):** Hiding blocked users' Ads in `SearchAds` and `FindMatchesForAd` and suppressing `MatchFound` between them.
+  - **Ad Suspension (`AdSuspended` / `AdReinstated`):** Removing suspended Ads from the index and re-indexing on reinstatement if restored to `Published`.
+  - **Index Rebuild & Sharding by `city_id`:** Rebuilding the derived index from compacted events and sharding beyond a single node ([open-items.md](../open-items.md), item 16).
+  - **Broader Search Row & Polygon Distance Matrix:** Separate broader-results row in Search and polygon-based neighbourhood distances ([parked-ideas.md](../product/parked-ideas.md)).

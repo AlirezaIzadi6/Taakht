@@ -115,7 +115,7 @@ message Criteria {
   repeated string target_category_ids = 1;
   // Target neighbourhoods. Empty means the entire city is acceptable. Max 30 items.
   repeated string target_neighbourhood_ids = 2;
-  // Optional maximum distance filter in km (2, 5, 10, or 20).
+  // Optional maximum distance filter in km (2, 5, or 10).
   optional int32 max_distance_km = 3;
 }
 
