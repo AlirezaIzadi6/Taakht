@@ -12,6 +12,7 @@ Conventions that follow from the Protobuf API contract decision. Not an ADR; che
 
 - One directory and one proto package per service and version: `api/taakht/<service>/v1/`, package `taakht.<service>.v1`.
 - The API and the events of a service share the package but live in separate files: `<service>_service.proto` and `<service>_events.proto` (for example `ad_service.proto` and `ad_events.proto`). Event messages are never reused in the API.
+- Deal is one deployable .NET service, but its modules own their API contracts. Each Deal module has its own directory and package: `api/taakht/deal/<module>/v1/`, package `taakht.deal.<module>.v1`, with `<module>_service.proto` and `<module>_events.proto` (for example `api/taakht/deal/negotiation/v1/negotiation_service.proto` and `negotiation_events.proto`). Do not merge the modules into one `deal_service.proto`; the Swap module gets its own files with #72. The Deal host serves both, but each module is the proto-level service boundary.
 
 ## Errors
 
