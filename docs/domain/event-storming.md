@@ -34,31 +34,31 @@ The unified deal service, built as a **Modular Monolith** with two isolated logi
 
 | Actor | Command | Event | Policy afterwards |
 |---|---|---|---|
-| Requester | `RequestNegotiation` | `NegotiationOpened` | The open-negotiation counter of both Ads goes up by one. One of the 3 rights of the Ad pair (requester's Ad, target Ad) is consumed; if no right is left the command is rejected and only the user sees an error (no event). Proposal version 1 is created with default values. Notification to the Ad owner. |
+| Requester | `RequestNegotiation` | `NegotiationOpened` | One of the 3 rights of the directed Ad pair (requester's Ad, target Ad) is consumed; if no right is left or an open pair already exists, the command is rejected and only the user sees an error (no event). Proposal version 1 is created with default values. Notification to the Ad owner. *(The open-negotiation counter and cap of 10 per Ad are postponed to Phase 2; see [ad.md](ad.md) and [parked-ideas.md](../product/parked-ideas.md).)* |
 | Ad owner | `AcceptNegotiation` | `NegotiationAccepted` | The negotiation room becomes active and the parties enter the bargaining phase. |
-| Ad owner | `DeclineNegotiation` | `NegotiationDeclined` | The negotiation is closed and the Ad counters go down. |
-| Either party | `WithdrawNegotiation` | `NegotiationWithdrawn` | The negotiation is cancelled and the Ad counters go down. |
-| System (time) | `ExpireNegotiation` | `NegotiationExpired` | After 3 days without activity, or at the absolute cap of 30 days from opening, the negotiation expires and the counters go down. Activities that extend: acceptance of the negotiation, `ProposalApproved`, and a user's manual edit of the terms. Activities that do not extend: `ApprovalRetracted`, rejecting a revision, the system's `RebaseProposal`, chat, and viewing. Before acceptance the deadline is a fixed 3 days. |
-| System (after a rejected lock) | `CancelNegotiation` (reason: transferred to someone else) | `NegotiationCancelled` | Counters go down and both parties are notified. |
+| Ad owner | `DeclineNegotiation` | `NegotiationDeclined` | The negotiation is closed (`Closed(Declined)`). |
+| Either party | `WithdrawNegotiation` | `NegotiationWithdrawn` | The negotiation is closed (`Closed(Withdrawn)`). |
+| System (time) | `ExpireNegotiation` | `NegotiationExpired` | After 3 days without activity, or at the absolute cap of 30 days from opening, the negotiation expires. Activities that extend: acceptance of the negotiation, `ProposalApproved`, and a user's manual edit of the terms. Activities that do not extend: `ApprovalRetracted`, rejecting a revision, the system's `RebaseProposal`, chat, and viewing. Before acceptance the deadline is a fixed 3 days. |
+| System (after a rejected lock) | `CancelNegotiation` (reason: transferred to someone else) | `NegotiationCancelled` | Negotiation is closed (`Closed(Cancelled(Transferred))`) and both parties are notified. |
 | Either party | `ReviseProposal` | `ProposalRevised` | A new proposal with the new terms is born; the previous approvals of both parties are reset. |
-| System (Policy reacting to `AdEdited` or to `ExclusiveLockRejected` with reason `VersionChanged`) | `RebaseProposal` | `ProposalRevised` (reason: Ad changed) | A new proposal is built with the current Ad versions and the same terms. It carries no approval, and both parties (including the editor) must explicitly approve again. It does not extend the negotiation deadline. |
+| System (Policy reacting to `AdEdited` or to `ClaimLock` refusal with reason `VersionChanged`) | `RebaseProposal` | `ProposalRevised` (reason: Ad changed) | Deal gets the current Ad versions (`AdEdited` payload or `Ad.GetAd` on `VersionChanged`) and builds a new proposal with the same terms. It carries no approval, and both parties (including the editor) must explicitly approve again. It does not extend the negotiation deadline. |
 | Either party | `ApproveProposal` | `ProposalApproved` | If the other party has also approved the same active proposal, the system policy issues the `ConcludeAgreement` command. |
 | Either party | `RetractApproval` | `ApprovalRetracted` | The user's approval is removed from the current proposal. |
-| System (full-approval Policy) | `ConcludeAgreement` | `AgreementReached` | 1. The negotiation moves to "waiting for lock".<br>2. The Swap module in Deal calls `ClaimLock` on the Ad service (synchronous). |
+| System (full-approval Policy) | `ConcludeAgreement` | `AgreementReached` | 1. The negotiation moves to `WaitingForLock`.<br>2. The Swap module in Deal calls `ClaimLock` on the Ad service (synchronous). |
 
 **Request cap rule (per Ad pair):**
 - Each directed Ad pair (requester's Ad → target Ad) has 3 request rights. Every `RequestNegotiation` consumes one right at the moment it is sent; rejection, expiry and withdrawal add nothing to the counter.
-- On acceptance (`NegotiationAccepted`) the counter of that pair resets to zero. When either Ad becomes `Closed`, the counter row is deleted.
-- A system cancellation before acceptance (`NegotiationCancelled`, for example the Ad was locked by another negotiation) gives the right back.
-- Only one open negotiation is allowed per Ad pair at a time.
-- The counter is kept in the Negotiation module (Deal) and incremented by an atomic statement (`UPDATE ... SET n = n + 1 WHERE n < 3`) in the same transaction that creates the negotiation; no Saga is needed.
+- On acceptance (`NegotiationAccepted`) only the accepted direction's record is deleted (the reverse direction is untouched). When either Ad becomes `Closed`, records for both directions involving that Ad are deleted.
+- A system cancellation before acceptance (`NegotiationCancelled`, for example the Ad was locked by another negotiation) gives the right back (deleting the record if zero).
+- Only one non-terminal negotiation is allowed per unordered Ad pair at a time.
+- The record is kept in the Negotiation module (Deal) and updated atomically in the same transaction that creates the negotiation; no Saga is needed.
 
 **Proposal snapshot rule (Snapshot Model):**
-- Every proposal has three components: `Proposal = (Ad1_Version + Ad2_Version) + Terms`.
+- Every proposal has three components: `Proposal = (requester AdRef + target AdRef + Terms)`.
 - Any change to the Ads or to the logistics terms invalidates the current proposal and creates a new one that keeps the unchanged components; all approvals are reset.
 - Double approval is obsolete; each party has exactly one approval (`ProposalApproved`).
 - There is no implicit author approval: every approval is explicit and attached to an immutable proposal. A new proposal has no approval, so a stale approval cannot exist and no separate event is needed for invalidation. Acceptance of the negotiation (`NegotiationAccepted`) belongs to the negotiation itself and does not change when the proposal changes.
-- The gap between an Ad edit and `AdEdited` reaching Deal (Kafka) is closed by the lock: `ClaimLock` carries the agreed version of both Ads, and Ad grants the lock only if that version is still the latest; otherwise `VersionChanged` is returned and `RebaseProposal` runs.
+- The gap between an Ad edit and `AdEdited` reaching Deal (Kafka) is closed by the lock: `ClaimLock` carries the agreed version of both Ads, and Ad grants the lock only if that version is still the latest; otherwise `VersionChanged` is returned and Deal calls `Ad.GetAd` + `RebaseProposal`.
 
 ### 2.2. Swap module (physical exchange and handover)
 
@@ -88,7 +88,7 @@ Fully **Event Sourced**; it needs no initial record (`UserProvisioned`) (lazy re
 | System (following `PaymentTimedOut`, an instant `AbuseReported`, or `AbuseConfirmed`) | `ApplyPenalty` | `PenaltyApplied` | A negative mark is recorded in the Event Store and the score is recalculated. |
 | System (following `ObjectionUpheld`) or admin | `WaivePenalty` | `PenaltyWaived` | The user's score is recalculated and `TrustScoreUpdated` is emitted. |
 | Admin | `SuspendUser` / `ReinstateUser` | `UserSuspended` / `UserReinstated` | Never automatic. While suspended: all the user's Ads are suspended (see the Ad cluster) and Deal refuses their new requests. The user can still use their open chats, search and browse, and chat with an admin. Login is not blocked (Auth is a mock in the demo). Their open negotiations are handled like those of a suspended Ad. Reinstating restores the Ads to their earlier state. |
-| User | `BlockUser` (target) | `UserBlocked` | Two-way block, effective for both users until unblocked:<br>1. Communication refuses new messages between them (old messages stay visible).<br>2. Matching hides each user's Ads from the other and emits no `MatchFound` between them.<br>3. Deal refuses new `RequestNegotiation` between them and withdraws their open negotiations that have not yet reached `AgreementReached` (system `WithdrawNegotiation`, reason: blocked). A negotiation waiting for the lock, and any existing Swap, is not touched (an agreement is binding).<br>4. The blocked user is notified. The confirmation dialog tells the blocker what blocking means. |
+| User | `BlockUser` (target) | `UserBlocked` | Two-way block, effective for both users until unblocked *(postponed beyond Phase 1)*:<br>1. Communication refuses new messages between them (old messages stay visible).<br>2. Matching hides each user's Ads from the other and emits no `MatchFound` between them.<br>3. Deal refuses new `RequestNegotiation` between them and cancels their open negotiations that have not yet reached `AgreementReached` (`CancelNegotiation`, reason: `USER_BLOCKED`). A negotiation waiting for the lock, and any existing Swap, is not touched (an agreement is binding).<br>4. The blocked user is notified. The confirmation dialog tells the blocker what blocking means. |
 | User | `UnblockUser` (target) | `UserUnblocked` | Chat, visibility and new requests are restored; negotiations withdrawn by the block do not come back. |
 | System | `CalculateTrustScore` | `TrustScoreUpdated` | 1. The new internal score is stored.<br>2. The event goes to Matching so its ranking is updated. |
 

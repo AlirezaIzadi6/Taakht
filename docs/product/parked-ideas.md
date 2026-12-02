@@ -116,3 +116,57 @@ Each entry answers five questions: what the idea is, how it helps, why it is par
 - **What it needs:** Taxonomy API and storage for per-category checklist schemas, dynamic client form rendering, and storing asserted items in `AdVersion`.
 - **Revisit when:** Taxonomy expands beyond basic tree navigation, or counterparties frequently dispute item condition.
 - **Revisit when:** a user interface is planned.
+
+---
+
+## Negotiation Phase 2 (deliberately deferred)
+
+These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/system hold, owner close, claim checklists, multi-item Ads, suspension docs/proto) are recorded in the Ad design and are not rewritten here.
+
+### Negotiation list pagination and filters
+
+- **Idea:** add pagination, status/role/Ad filters and sorting to `ListNegotiations`.
+- **How it helps:** the user can find the relevant negotiations instead of receiving a full list.
+- **Why parked:** Phase 1 only needs a working simple list and `GetNegotiation`; the query model is a read-model/UX concern.
+- **What it needs:** a read-model query with stable ordering, pagination tokens, filter indexes and privacy rules.
+- **Revisit when:** a user has enough negotiations that the simple list is impractical.
+
+### Pair statistics, eligibility view and read models
+
+- **Idea:** expose incoming/outgoing open-negotiation counts, remaining request rights and pair eligibility, plus read-model projections for list/detail views.
+- **How it helps:** the user sees how close they are to the limits and with whom they are negotiating; avoids trial-and-error requests.
+- **Why parked:** Phase 1 reports the request error and keeps the write tables; the stats are a derived read model, not a domain invariant.
+- **What it needs:** event-driven or synchronous projections, a pair/rights read model, consistent authorization and a rebuild path.
+- **Revisit when:** users need visibility beyond the simple list or the Phase 2 Ad cap becomes active.
+
+### Previous-Proposal rollback, approval history and dedicated reject
+
+- **Idea:** keep the previous Proposal for one-step rollback, keep approval history, and add a dedicated “reject revision” action/event.
+- **How it helps:** richer bargaining UX and an auditable history.
+- **Why parked:** Phase 1 keeps the active + agreed Proposal; `ReviseProposal` resets approvals and `Withdraw`/not-approving cover the change of mind. There is no `ProposalRejected` event.
+- **What it needs:** Proposal retention/rollback rules, a history/audit model, a reject command/event and timer interactions.
+- **Revisit when:** users need rollback/audit or the simple revise/withdraw flow proves insufficient.
+
+### Optional in-person/courier time window
+
+- **Idea:** include an optional time range in the Terms for in-person/courier legs.
+- **How it helps:** the parties can record an expected handover window.
+- **Why parked:** the delivery method + price difference are the core; the locker uses its own session, and in-person parties coordinate. It adds Terms/proto/UI complexity.
+- **What it needs:** a time-window value object, validation, Terms/proto changes and display/notification rules.
+- **Revisit when:** users need a recorded handover window or disputes arise from unstated timing.
+
+### `UserBlocked` and `AdSuspended` policies
+
+- **Idea:** make Negotiation react to Reputation `UserBlocked` and Ad `AdSuspended`/`AdReinstated` by system-cancelling only non-agreed negotiations, leaving WaitingForLock/Agreed untouched.
+- **How it helps:** trust/safety and admin actions take effect without touching binding deals.
+- **Why parked:** the Ad suspension is Ad Phase 2; the block is a Reputation/trust/safety policy, not the working deal path. Phase 1 leaves the events unhandled.
+- **What it needs:** the Ad suspension docs/events from the Ad side, the Reputation block event, reason enums, the waiting/Agreed exceptions and tests.
+- **Revisit when:** Ad suspension or Reputation blocking lands in Phase 2.
+
+### Coalescing multiple Ad edits
+
+- **Idea:** combine several Ad-version changes close together into one new Proposal instead of one Proposal per version.
+- **How it helps:** fewer proposals, approval resets and notifications when both Ads change near the same time.
+- **Why parked:** concurrent edits are rare; one Proposal per new Ad version is simple and auditable in Phase 1.
+- **What it needs:** a debounce/batch window, rules for approvals/timers and event ordering.
+- **Revisit when:** metrics show concurrent Ad edits are common or users complain about proposal churn.

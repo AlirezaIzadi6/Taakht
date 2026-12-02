@@ -1,0 +1,283 @@
+syntax = "proto3";
+
+package taakht.deal.negotiation.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Deal.Negotiation.V1";
+
+// NegotiationService is the public API of the Negotiation module inside Deal.
+// The caller is identified by x-user-id from the verified JWT; the target Ad
+// owner accepts or declines, and either participant can revise, approve,
+// retract, withdraw or read. Internal system actions (expire, cancel, rebase,
+// conclude) are not public RPCs.
+service NegotiationService {
+  // RequestNegotiation starts a negotiation over the requester's Ad and a
+  // Published target Ad in the same city owned by another user. It consumes
+  // one request right and creates Proposal v1.
+  rpc RequestNegotiation(RequestNegotiationRequest) returns (RequestNegotiationResponse) {
+    option (google.api.http) = {
+      post: "/v1/negotiations"
+      body: "*"
+    };
+  }
+
+  // AcceptNegotiation is the target Ad owner's acceptance of the request.
+  // It moves the negotiation from Pending to Active, emits
+  // NegotiationAccepted, and deletes only the accepted direction's
+  // request-right record; the reverse direction is untouched.
+  rpc AcceptNegotiation(AcceptNegotiationRequest) returns (AcceptNegotiationResponse) {
+    option (google.api.http) = {post: "/v1/negotiations/{negotiation_id}/accept"};
+  }
+
+  // DeclineNegotiation is the target Ad owner's rejection of the request.
+  rpc DeclineNegotiation(DeclineNegotiationRequest) returns (DeclineNegotiationResponse) {
+    option (google.api.http) = {post: "/v1/negotiations/{negotiation_id}/decline"};
+  }
+
+  // WithdrawNegotiation is either participant's voluntary withdrawal while
+  // the negotiation is Pending or Active. It is not allowed after the lock.
+  rpc WithdrawNegotiation(WithdrawNegotiationRequest) returns (WithdrawNegotiationResponse) {
+    option (google.api.http) = {post: "/v1/negotiations/{negotiation_id}/withdraw"};
+  }
+
+  // ReviseProposal creates a new Proposal with new Terms and the previous Ad
+  // versions. It clears both approvals and extends the timer.
+  rpc ReviseProposal(ReviseProposalRequest) returns (ReviseProposalResponse) {
+    option (google.api.http) = {
+      post: "/v1/negotiations/{negotiation_id}/proposals/{proposal_id}/revise"
+      body: "*"
+    };
+  }
+
+  // ApproveProposal approves the identified active Proposal for the caller's
+  // party. Repeated approval by the same party on the same Proposal is an
+  // idempotent no-op. Both approvals on the same Proposal lead to
+  // AgreementReached.
+  rpc ApproveProposal(ApproveProposalRequest) returns (ApproveProposalResponse) {
+    option (google.api.http) = {post: "/v1/negotiations/{negotiation_id}/proposals/{proposal_id}/approve"};
+  }
+
+  // RetractApproval removes the caller's approval from the active Proposal.
+  rpc RetractApproval(RetractApprovalRequest) returns (RetractApprovalResponse) {
+    option (google.api.http) = {post: "/v1/negotiations/{negotiation_id}/proposals/{proposal_id}/retract"};
+  }
+
+  // GetNegotiation returns a negotiation to one of its participants.
+  rpc GetNegotiation(GetNegotiationRequest) returns (GetNegotiationResponse) {
+    option (google.api.http) = {get: "/v1/negotiations/{negotiation_id}"};
+  }
+
+  // ListNegotiations returns the caller's negotiations. Phase 1 is a simple
+  // list; pagination and filters are Phase 2.
+  rpc ListNegotiations(ListNegotiationsRequest) returns (ListNegotiationsResponse) {
+    option (google.api.http) = {get: "/v1/negotiations"};
+  }
+}
+
+// NegotiationStatus is the state of the negotiation. AGREED means the lock
+// succeeded and the Swap outcome is pending; it is the only non-terminal
+// negotiation on a locked pair. CLOSED_AGREED is final after SwapCompleted;
+// AdClosed is the idempotent confirmation/cleanup. CLOSED_CANCELLED is final
+// after SwapCancelled, a lost lock (TRANSFERRED), or an unavailable/closed Ad.
+enum NegotiationStatus {
+  NEGOTIATION_STATUS_UNSPECIFIED = 0;
+  NEGOTIATION_STATUS_PENDING = 1;
+  NEGOTIATION_STATUS_ACTIVE = 2;
+  NEGOTIATION_STATUS_WAITING_FOR_LOCK = 3;
+  NEGOTIATION_STATUS_AGREED = 4;
+  NEGOTIATION_STATUS_CLOSED_AGREED = 5;
+  NEGOTIATION_STATUS_CLOSED_DECLINED = 6;
+  NEGOTIATION_STATUS_CLOSED_WITHDRAWN = 7;
+  NEGOTIATION_STATUS_CLOSED_EXPIRED = 8;
+  NEGOTIATION_STATUS_CLOSED_CANCELLED = 9;
+}
+
+// NegotiationParty identifies which side of the two-Ad negotiation acts.
+enum NegotiationParty {
+  NEGOTIATION_PARTY_UNSPECIFIED = 0;
+  NEGOTIATION_PARTY_REQUESTER = 1;
+  NEGOTIATION_PARTY_TARGET = 2;
+}
+
+// DeliveryMethod is the handover method for one leg of the swap.
+enum DeliveryMethod {
+  DELIVERY_METHOD_UNSPECIFIED = 0;
+  DELIVERY_METHOD_LOCKER = 1;
+  DELIVERY_METHOD_IN_PERSON_OR_COURIER = 2;
+}
+
+// ProposalChangeReason explains why the active Proposal was created or changed.
+enum ProposalChangeReason {
+  PROPOSAL_CHANGE_REASON_UNSPECIFIED = 0;
+  PROPOSAL_CHANGE_REASON_INITIAL = 1;
+  PROPOSAL_CHANGE_REASON_USER_REVISED = 2;
+  PROPOSAL_CHANGE_REASON_AD_CHANGED = 3;
+}
+
+// NegotiationCancellationReason is the stated reason for a system cancellation.
+// AD_SUSPENDED and USER_BLOCKED are Phase 2 policies.
+enum NegotiationCancellationReason {
+  NEGOTIATION_CANCELLATION_REASON_UNSPECIFIED = 0;
+  NEGOTIATION_CANCELLATION_REASON_TRANSFERRED = 1;
+  NEGOTIATION_CANCELLATION_REASON_SWAP_CANCELLED = 2;
+  NEGOTIATION_CANCELLATION_REASON_AD_SUSPENDED = 3;
+  NEGOTIATION_CANCELLATION_REASON_USER_BLOCKED = 4;
+}
+
+// AdRef identifies an Ad and the immutable version used by a Proposal.
+message AdRef {
+  string ad_id = 1;
+  int32 version = 2;
+}
+
+// PriceDifference is the agreed balancing payment in the Terms. Positive means
+// the requester pays the target; negative reverses it; zero means no payment.
+// The currency must be IRT. Money is settled outside the system.
+message PriceDifference {
+  int64 amount = 1;
+  string currency = 2;
+}
+
+// Terms is the logistics content of a Proposal: the delivery method for each
+// leg and the agreed price difference. The optional in-person/courier time
+// window is Phase 2.
+message Terms {
+  DeliveryMethod requester_delivery_method = 1;
+  DeliveryMethod target_delivery_method = 2;
+  PriceDifference price_difference = 3;
+}
+
+// Proposal is an immutable snapshot entity inside the Negotiation aggregate.
+// It contains two Ad versions and Terms. A new Proposal is created for every
+// user revision or Ad-version rebase.
+message Proposal {
+  string id = 1;
+  AdRef requester_ad = 2;
+  AdRef target_ad = 3;
+  Terms terms = 4;
+  ProposalChangeReason change_reason = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// Approval is an entity inside the Negotiation aggregate. Its identity is
+// (proposal_id, party); one current approval per party.
+message Approval {
+  string proposal_id = 1;
+  NegotiationParty party = 2;
+  string user_id = 3;
+  google.protobuf.Timestamp approved_at = 4;
+}
+
+// Negotiation is the aggregate returned to participants.
+message Negotiation {
+  string id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationStatus status = 6;
+  Proposal active_proposal = 7;
+  repeated Approval approvals = 8;
+  NegotiationCancellationReason cancellation_reason = 9;
+  // Set once the exclusive lock succeeds and Swap is created; empty otherwise.
+  string swap_id = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  // Current inactivity/pending deadline. Unset in WAITING_FOR_LOCK, AGREED,
+  // and CLOSED_* states.
+  google.protobuf.Timestamp expires_at = 13;
+}
+
+// NegotiationSummary is the Phase 1 list projection; no pagination/filters.
+message NegotiationSummary {
+  string id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationStatus status = 6;
+  string active_proposal_id = 7;
+  google.protobuf.Timestamp expires_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+message RequestNegotiationRequest {
+  // The requester's Ad; the requester is the x-user-id caller.
+  string requester_ad_id = 1;
+  // The target Ad; it must be Published in the same city for a new request
+  // and owned by a different user.
+  string target_ad_id = 2;
+}
+
+message RequestNegotiationResponse {
+  Negotiation negotiation = 1;
+}
+
+message AcceptNegotiationRequest {
+  string negotiation_id = 1;
+}
+
+message AcceptNegotiationResponse {
+  Negotiation negotiation = 1;
+}
+
+message DeclineNegotiationRequest {
+  string negotiation_id = 1;
+}
+
+message DeclineNegotiationResponse {
+  Negotiation negotiation = 1;
+}
+
+message WithdrawNegotiationRequest {
+  string negotiation_id = 1;
+}
+
+message WithdrawNegotiationResponse {
+  Negotiation negotiation = 1;
+}
+
+message ReviseProposalRequest {
+  string negotiation_id = 1;
+  // The active Proposal the caller saw; a stale id is rejected.
+  string proposal_id = 2;
+  Terms terms = 3;
+}
+
+message ReviseProposalResponse {
+  Negotiation negotiation = 1;
+}
+
+message ApproveProposalRequest {
+  string negotiation_id = 1;
+  string proposal_id = 2;
+}
+
+message ApproveProposalResponse {
+  Negotiation negotiation = 1;
+}
+
+message RetractApprovalRequest {
+  string negotiation_id = 1;
+  string proposal_id = 2;
+}
+
+message RetractApprovalResponse {
+  Negotiation negotiation = 1;
+}
+
+message GetNegotiationRequest {
+  string negotiation_id = 1;
+}
+
+message GetNegotiationResponse {
+  Negotiation negotiation = 1;
+}
+
+message ListNegotiationsRequest {}
+
+message ListNegotiationsResponse {
+  repeated NegotiationSummary negotiations = 1;
+}
