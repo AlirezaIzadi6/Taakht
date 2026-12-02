@@ -54,7 +54,7 @@ flowchart TD
 ### 2.2. Ad and Matching
 - **Direction:** `Ad` is upstream and `Matching` is downstream.
 - **Integration pattern:** **Conformist**.
-- **Architectural analysis:** Matching only builds a read model in Elasticsearch from Ad events (`AdPublished`, `AdEdited`, `AdHidden`, `AdClosed`). It imposes no structure or special requirement on the Ad service and fully follows the Ad data model.
+- **Architectural analysis:** Matching builds a derived read model in Elasticsearch from Ad events (`AdPublished`, `AdEdited`, `AdHidden`, `ExclusiveLockAcquired`, `ExclusiveLockReleased`, `AdClosed`). It imposes no structure or special requirement on the Ad service and follows the Ad data model.
 
 ### 2.3. Deal and Reputation
 - **Direction:** `Deal` is upstream and `Reputation` is downstream.

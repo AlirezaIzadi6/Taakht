@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package taakht.matching.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Events published by the Matching service on the matching.events topic.
+// The partition key is the canonical pair key "ad_a_id:ad_b_id" (where
+// ad_a_id < ad_b_id), matching the AnnouncedMatch aggregate id. Event messages
+// are never used directly in the public API.
+
+// MatchFound is emitted once per canonical unordered Ad pair (ad_a_id < ad_b_id)
+// when two-way matching discovers a new mutual fit.
+message MatchFound {
+  string match_id = 1;
+  string ad_a_id = 2;
+  string ad_a_owner_id = 3;
+  string ad_b_id = 4;
+  string ad_b_owner_id = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+}
