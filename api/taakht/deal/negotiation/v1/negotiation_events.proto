@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+package taakht.deal.negotiation.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Deal.Negotiation.V1";
+
+// Events published by the Negotiation module on the deal.events topic. The
+// partition key is the negotiation id. Event messages/enums are separate from
+// the API messages and are not reused in the API. The event id is the outbox
+// row id; consumers dedupe it in their inbox/processed_events table.
+
+// NegotiationEventDeliveryMethod is the handover method for one leg in an event.
+enum NegotiationEventDeliveryMethod {
+  NEGOTIATION_EVENT_DELIVERY_METHOD_UNSPECIFIED = 0;
+  NEGOTIATION_EVENT_DELIVERY_METHOD_LOCKER = 1;
+  NEGOTIATION_EVENT_DELIVERY_METHOD_IN_PERSON_OR_COURIER = 2;
+}
+
+// NegotiationEventProposalChangeReason explains why the snapshot was created or changed.
+enum NegotiationEventProposalChangeReason {
+  NEGOTIATION_EVENT_PROPOSAL_CHANGE_REASON_UNSPECIFIED = 0;
+  NEGOTIATION_EVENT_PROPOSAL_CHANGE_REASON_INITIAL = 1;
+  NEGOTIATION_EVENT_PROPOSAL_CHANGE_REASON_USER_REVISED = 2;
+  NEGOTIATION_EVENT_PROPOSAL_CHANGE_REASON_AD_CHANGED = 3;
+}
+
+// NegotiationEventCancellationReason is the reason a system cancelled the
+// negotiation. AD_SUSPENDED and USER_BLOCKED are Phase 2 policies.
+enum NegotiationEventCancellationReason {
+  NEGOTIATION_EVENT_CANCELLATION_REASON_UNSPECIFIED = 0;
+  NEGOTIATION_EVENT_CANCELLATION_REASON_TRANSFERRED = 1;
+  NEGOTIATION_EVENT_CANCELLATION_REASON_SWAP_CANCELLED = 2;
+  NEGOTIATION_EVENT_CANCELLATION_REASON_AD_SUSPENDED = 3;
+  NEGOTIATION_EVENT_CANCELLATION_REASON_USER_BLOCKED = 4;
+}
+
+// NegotiationEventParty identifies the side that acted.
+enum NegotiationEventParty {
+  NEGOTIATION_EVENT_PARTY_UNSPECIFIED = 0;
+  NEGOTIATION_EVENT_PARTY_REQUESTER = 1;
+  NEGOTIATION_EVENT_PARTY_TARGET = 2;
+}
+
+// NegotiationEventAdRef identifies an Ad and the immutable version in an event.
+message NegotiationEventAdRef {
+  string ad_id = 1;
+  int32 version = 2;
+}
+
+// NegotiationEventPriceDifference is the signed balancing payment in the Terms.
+// Positive means the requester pays the target; negative reverses it.
+message NegotiationEventPriceDifference {
+  int64 amount = 1;
+  string currency = 2;
+}
+
+// NegotiationEventTerms is the logistics content of the snapshot. The optional
+// in-person/courier time window is Phase 2.
+message NegotiationEventTerms {
+  NegotiationEventDeliveryMethod requester_delivery_method = 1;
+  NegotiationEventDeliveryMethod target_delivery_method = 2;
+  NegotiationEventPriceDifference price_difference = 3;
+}
+
+// NegotiationEventProposal is an immutable Proposal snapshot in an event.
+message NegotiationEventProposal {
+  string proposal_id = 1;
+  NegotiationEventAdRef requester_ad = 2;
+  NegotiationEventAdRef target_ad = 3;
+  NegotiationEventTerms terms = 4;
+  NegotiationEventProposalChangeReason change_reason = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// NegotiationOpened is emitted when a request creates a Pending negotiation
+// and Proposal v1.
+message NegotiationOpened {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationEventProposal proposal = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// NegotiationAccepted is emitted when the target owner accepts the request.
+message NegotiationAccepted {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationEventProposal proposal = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// NegotiationDeclined is emitted when the target owner declines the request.
+message NegotiationDeclined {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+}
+
+// NegotiationWithdrawn is emitted when a participant withdraws.
+message NegotiationWithdrawn {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationEventParty withdrawn_by_party = 6;
+  string withdrawn_by_user_id = 7;
+  google.protobuf.Timestamp occurred_at = 8;
+}
+
+// NegotiationExpired is emitted by the time policy.
+message NegotiationExpired {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+}
+
+// NegotiationCancelled is emitted for a system cancellation, including the
+// post-lock SwapCancelled outcome. TRANSFERRED also covers a lost lock and an
+// unavailable/closed Ad. The Ad lock/release is handled by Ad.
+message NegotiationCancelled {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationEventCancellationReason reason = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// ProposalRevised is emitted for a user revision or an Ad-version rebase.
+message ProposalRevised {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationEventProposal proposal = 6;
+  NegotiationEventProposalChangeReason reason = 7;
+  // Set when reason is USER_REVISED; UNSPECIFIED/empty for AD_CHANGED.
+  NegotiationEventParty revised_by_party = 8;
+  string revised_by_user_id = 9;
+  // Set when reason is AD_CHANGED to identify which Ad's version advanced.
+  string changed_ad_id = 10;
+  google.protobuf.Timestamp occurred_at = 11;
+}
+
+// ProposalApproved is emitted when one party approves the active Proposal.
+message ProposalApproved {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  string proposal_id = 6;
+  NegotiationEventParty party = 7;
+  string user_id = 8;
+  google.protobuf.Timestamp occurred_at = 9;
+}
+
+// ApprovalRetracted is emitted when one party retracts an approval.
+message ApprovalRetracted {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  string proposal_id = 6;
+  NegotiationEventParty party = 7;
+  string user_id = 8;
+  google.protobuf.Timestamp occurred_at = 9;
+}
+
+// AgreementReached is emitted when both parties approve the same Proposal.
+// The agreement is tentative until ClaimLock succeeds.
+message AgreementReached {
+  string negotiation_id = 1;
+  string requester_ad_id = 2;
+  string target_ad_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  NegotiationEventProposal proposal = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}

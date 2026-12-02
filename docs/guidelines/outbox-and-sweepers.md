@@ -14,7 +14,8 @@ Conventions that follow from [ADR 0014](../adr/0014-publish-events-through-a-tra
 
 A sweeper is a background job that looks for work that has not progressed and nudges it. Events can be delayed or lost for a consumer that is down, so progress that depends on an event needs one.
 
-- **Agreement pending:** every 30 s, a negotiation that has waited for its swap longer than the timeout (10 minutes by default) is not cancelled at once, because the swap may be mid-flight. `AgreementReached` is written to the outbox again with the agreed Ad versions, up to three times. Before giving up, the sweeper asks the swap whether it is still working and does not cancel if it is. A lock that arrives late reopens a negotiation that was cancelled.
+- **Negotiation expiry:** every 30 s, `Pending` and `Active` negotiations with `expires_at <= now` are closed via `ExpireNegotiation` (`Closed(Expired)`), writing `NegotiationExpired` to the outbox so idle unordered Ad pairs are freed without user action.
+- **Agreement pending:** every 30 s, a negotiation that has waited in `WaitingForLock` longer than the threshold (10 minutes by default) is nudged rather than cancelled, because Swap may be mid-flight or Ad unavailable. `AgreementReached` is written to the outbox again (up to three times) or Deal checks Swap progress in-process. Unlike the early MVP (which cancelled and later reopened on a late lock), the Taakht design keeps `WaitingForLock` without expiry and keeps `Closed` strictly terminal (never reopened; see [negotiation.md](../domain/negotiation.md)).
 - **Payment deadline:** every 5 s, a swap past its one-hour deadline is cancelled, which starts the compensations in ADR 0018.
-- In the MVP the first sweeper lived in Negotiation and the second in Swap; in Deal both run inside the one service.
+- In the MVP the pending-agreement sweeper lived in Negotiation and the payment-deadline sweeper in Swap; in Deal all sweepers run inside the one service.
 - Intervals and timeouts are settings, not decisions.
