@@ -1,0 +1,161 @@
+syntax = "proto3";
+
+package taakht.deal.swap.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Deal.Swap.V1";
+
+// SwapService is the public API (and internal webhook surface) of the Swap
+// module inside Deal. Public read RPCs identify the caller via x-user-id from
+// the verified JWT. There is no voluntary withdrawal or cancellation RPC after
+// a Swap is created; only the locker payment webhook and system deadline
+// sweeper drive state transitions.
+service SwapService {
+  // GetSwap returns a Swap (including its Audit Vault and locker-leg payment
+  // details) to one of its two participants. Non-participants receive NOT_FOUND.
+  rpc GetSwap(GetSwapRequest) returns (GetSwapResponse) {
+    option (google.api.http) = {get: "/v1/swaps/{swap_id}"};
+  }
+
+  // ListSwaps returns the caller's Swaps. Phase 1 is a simple list;
+  // pagination and filters are Phase 2.
+  rpc ListSwaps(ListSwapsRequest) returns (ListSwapsResponse) {
+    option (google.api.http) = {get: "/v1/swaps"};
+  }
+
+  // RecordLockerPayment records a locker-fee payment notification delivered
+  // by the DeliveryProvider ACL/webhook adapter. Idempotent by (swap_id, party).
+  rpc RecordLockerPayment(RecordLockerPaymentRequest) returns (RecordLockerPaymentResponse);
+}
+
+// SwapStatus is the lifecycle state of a Swap.
+enum SwapStatus {
+  SWAP_STATUS_UNSPECIFIED = 0;
+  // Locking means ClaimLock is in flight with the Ad service; SwapCreated is
+  // not emitted yet and the Swap is not yet binding.
+  SWAP_STATUS_LOCKING = 1;
+  // AwaitingLockerPayment means ClaimLock succeeded and one or both legs use
+  // a locker, waiting for locker-fee payments within the one-hour deadline.
+  SWAP_STATUS_AWAITING_LOCKER_PAYMENT = 2;
+  // Completed means the Swap succeeded (both locker legs paid, or
+  // in-person/courier handover) and CloseAd is issued.
+  SWAP_STATUS_COMPLETED = 3;
+  // Cancelled means the payment deadline expired and compensations
+  // (ReleaseLock, CancelReservation, Penalty) are issued.
+  SWAP_STATUS_CANCELLED = 4;
+}
+
+// SwapParty identifies which side of the Swap a leg or participant belongs to.
+enum SwapParty {
+  SWAP_PARTY_UNSPECIFIED = 0;
+  SWAP_PARTY_REQUESTER = 1;
+  SWAP_PARTY_TARGET = 2;
+}
+
+// SwapDeliveryMethod mirrors the agreed handover method for one leg.
+enum SwapDeliveryMethod {
+  SWAP_DELIVERY_METHOD_UNSPECIFIED = 0;
+  SWAP_DELIVERY_METHOD_LOCKER = 1;
+  SWAP_DELIVERY_METHOD_IN_PERSON_OR_COURIER = 2;
+}
+
+// LockerLegPaymentStatus is the payment state of a single locker leg.
+enum LockerLegPaymentStatus {
+  LOCKER_LEG_PAYMENT_STATUS_UNSPECIFIED = 0;
+  LOCKER_LEG_PAYMENT_STATUS_PENDING = 1;
+  LOCKER_LEG_PAYMENT_STATUS_PAID = 2;
+  LOCKER_LEG_PAYMENT_STATUS_TIMED_OUT = 3;
+  LOCKER_LEG_PAYMENT_STATUS_CANCELLED = 4;
+}
+
+// SwapAdRef is the frozen Ad id and version in the Audit Vault.
+message SwapAdRef {
+  string ad_id = 1;
+  int32 version = 2;
+}
+
+// SwapPriceDifference is the signed balancing payment agreed in Terms.
+// Positive means the requester pays the target; negative reverses it.
+message SwapPriceDifference {
+  int64 amount = 1;
+  string currency = 2;
+}
+
+// AuditVault holds the immutable, frozen agreement snapshot captured when the
+// Swap becomes binding.
+message AuditVault {
+  string proposal_id = 1;
+  SwapAdRef requester_ad = 2;
+  SwapAdRef target_ad = 3;
+  SwapDeliveryMethod requester_delivery_method = 4;
+  SwapDeliveryMethod target_delivery_method = 5;
+  SwapPriceDifference price_difference = 6;
+  google.protobuf.Timestamp frozen_at = 7;
+}
+
+// LockerLeg represents one party's locker reservation and fee-payment state.
+message LockerLeg {
+  SwapParty party = 1;
+  string user_id = 2;
+  string reservation_id = 3;
+  string payment_url = 4;
+  LockerLegPaymentStatus payment_status = 5;
+  google.protobuf.Timestamp paid_at = 6;
+}
+
+// Swap represents the physical-exchange phase of a Deal.
+message Swap {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string requester_user_id = 3;
+  string target_user_id = 4;
+  SwapStatus status = 5;
+  AuditVault audit_vault = 6;
+  repeated LockerLeg locker_legs = 7;
+  google.protobuf.Timestamp payment_deadline = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  google.protobuf.Timestamp completed_at = 11;
+  google.protobuf.Timestamp cancelled_at = 12;
+}
+
+// SwapSummary is a compact representation for ListSwaps.
+message SwapSummary {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string requester_ad_id = 3;
+  string target_ad_id = 4;
+  SwapStatus status = 5;
+  google.protobuf.Timestamp payment_deadline = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message GetSwapRequest {
+  string swap_id = 1;
+}
+
+message GetSwapResponse {
+  Swap swap = 1;
+}
+
+message ListSwapsRequest {}
+
+message ListSwapsResponse {
+  repeated SwapSummary swaps = 1;
+}
+
+message RecordLockerPaymentRequest {
+  string swap_id = 1;
+  SwapParty party = 2;
+  string reservation_id = 3;
+  google.protobuf.Timestamp paid_at = 4;
+}
+
+message RecordLockerPaymentResponse {
+  SwapStatus status = 1;
+  bool already_recorded = 2;
+  bool late_payment_refund_triggered = 3;
+}
