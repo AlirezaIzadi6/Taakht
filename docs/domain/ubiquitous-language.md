@@ -24,8 +24,6 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 | **Terms** | Value Object | The logistics details and the agreed price difference inside a Proposal: the delivery method for each leg (locker or in person/courier) and the agreed price difference, settled outside the system. |
 | **Agreement** | Domain Concept / Event | The final, frozen version of a proposal approved by both parties (`AgreementReached`). It is not an independent entity but the transition of the active proposal into a binding agreement and the input of the Swap module. |
 
-The Negotiation module owns a separate **request-right record** per directed Ad pair; it is not part of the Negotiation aggregate and the aggregate holds no reference to it. See [negotiation.md](negotiation.md).
-
 ---
 
 ## 3. Verbs and actions (Commands & Actions)
@@ -34,7 +32,7 @@ To avoid overlap and conflicts between concepts, these verbs are standardised st
 
 | Verb / term | Scope | Meaning |
 |---|---|---|
-| **Request** (`RequestNegotiation`) | Only for starting contact | The requester asks for a negotiation to start over two Ads in the same city owned by two different users. The negotiation is born in the `Pending` state. Each directed Ad pair (requester's Ad, target Ad) has three request rights; each request consumes one at the moment it is sent. Acceptance deletes only the accepted direction's request-right record; the reverse direction is untouched. Decline, withdrawal and expiry do not refund; a system cancellation before acceptance refunds. Absence of the record means full rights. |
+| **Request** (`RequestNegotiation`) | Only for starting contact | The requester asks for a negotiation to start over two Ads in the same city owned by two different users. The negotiation is born in the `Pending` state. |
 | **Accept** (`AcceptNegotiation`) | Only in response to a Request | By accepting the request (`NegotiationAccepted`), the Ad owner opens the chat/negotiation room and the negotiation becomes `Active`. Nothing has been agreed about the items yet. |
 | **Decline** (`DeclineNegotiation`) | In response to a Request | The Ad owner rejects the request to start a negotiation and the negotiation is closed. |
 | **Revise** (`ReviseProposal`) | Only on the content of the Terms | One of the parties edits the delivery terms or the price difference. A new proposal is produced that has no approval; both parties must explicitly approve again (there is no implicit approval). |
