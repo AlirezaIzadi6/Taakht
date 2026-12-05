@@ -10,7 +10,7 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 |---|---|---|
 | **Deal** | Bounded Context / Service | The largest container of a deal in Taakht, implemented as a Modular Monolith in .NET. It contains both the negotiation phase (Negotiation) and the physical exchange (Swap). There is no event called `DealCreated`; the name is only an architectural boundary. |
 | **Negotiation** | Module / Aggregate Root | The first phase of a Deal: the human world of bargaining, changing minds and uncertainty. It starts with the first request and ends with agreement and Swap outcome, decline, withdrawal, expiry, or cancellation. See [negotiation.md](negotiation.md). |
-| **Swap** | Module / Aggregate Root | The second phase of a Deal: the definite, physical and logistical world. It is born only after `AgreementReached` is emitted and the exclusive lock (`ExclusiveLockAcquired`) is acquired, and it records the evidence (Audit Vault) and relays the locker-fee payment. |
+| **Swap** | Module / Aggregate Root | The second phase of a Deal: the definite, physical and logistical world. It is born only after `AgreementReached` is emitted and the exclusive lock (`ExclusiveLockAcquired`) is acquired, and it records the evidence (**Audit Vault**) and relays the locker-fee payment. See [swap.md](swap.md). |
 
 ---
 

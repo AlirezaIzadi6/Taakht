@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package taakht.deal.swap.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Deal.Swap.V1";
+
+// Events published by the Swap module on the deal.events topic. The partition
+// key is the swap_id. Event messages and enums are separate from the API
+// messages and are not reused in the API. The event id is the outbox row id;
+// consumers dedupe it in their inbox/processed_events table.
+
+// SwapEventDeliveryMethod is the handover method for one leg in a Swap event.
+enum SwapEventDeliveryMethod {
+  SWAP_EVENT_DELIVERY_METHOD_UNSPECIFIED = 0;
+  SWAP_EVENT_DELIVERY_METHOD_LOCKER = 1;
+  SWAP_EVENT_DELIVERY_METHOD_IN_PERSON_OR_COURIER = 2;
+}
+
+// SwapEventParty identifies a participant side of the Swap.
+enum SwapEventParty {
+  SWAP_EVENT_PARTY_UNSPECIFIED = 0;
+  SWAP_EVENT_PARTY_REQUESTER = 1;
+  SWAP_EVENT_PARTY_TARGET = 2;
+}
+
+// SwapEventCancellationReason explains why a Swap was cancelled.
+enum SwapEventCancellationReason {
+  SWAP_EVENT_CANCELLATION_REASON_UNSPECIFIED = 0;
+  SWAP_EVENT_CANCELLATION_REASON_PAYMENT_TIMED_OUT = 1;
+}
+
+// SwapEventAdRef identifies an Ad and its frozen version in the Audit Vault.
+message SwapEventAdRef {
+  string ad_id = 1;
+  int32 version = 2;
+}
+
+// SwapEventPriceDifference is the signed balancing payment agreed in Terms.
+// Positive means the requester pays the target; negative reverses it.
+message SwapEventPriceDifference {
+  int64 amount = 1;
+  string currency = 2;
+}
+
+// SwapEventTerms is the frozen logistics and price-difference snapshot.
+message SwapEventTerms {
+  SwapEventDeliveryMethod requester_delivery_method = 1;
+  SwapEventDeliveryMethod target_delivery_method = 2;
+  SwapEventPriceDifference price_difference = 3;
+}
+
+// SwapCreated is emitted once ClaimLock succeeds and the Swap becomes binding.
+// payment_deadline is set only when at least one leg uses LOCKER.
+message SwapCreated {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string proposal_id = 3;
+  string requester_user_id = 4;
+  string target_user_id = 5;
+  SwapEventAdRef requester_ad = 6;
+  SwapEventAdRef target_ad = 7;
+  SwapEventTerms terms = 8;
+  google.protobuf.Timestamp payment_deadline = 9;
+  google.protobuf.Timestamp occurred_at = 10;
+}
+
+// LockerFeePaid is emitted when one party pays the locker fee for their leg.
+message LockerFeePaid {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  SwapEventParty party = 3;
+  string user_id = 4;
+  string reservation_id = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+}
+
+// PaymentTimedOut is emitted when the one-hour locker-fee deadline expires
+// with one or both locker legs unpaid.
+message PaymentTimedOut {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string requester_user_id = 3;
+  string target_user_id = 4;
+  repeated SwapEventParty unpaid_parties = 5;
+  repeated string unpaid_user_ids = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// SwapCancelled is emitted when the Swap Saga cancels (e.g. after PaymentTimedOut).
+// Ad releases the lock on both Ads, DeliveryProvider cancels reservations,
+// Negotiation closes as Closed(Cancelled(SWAP_CANCELLED)), and Reputation applies
+// penalties to unpaid_user_ids.
+message SwapCancelled {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string requester_ad_id = 3;
+  string target_ad_id = 4;
+  string requester_user_id = 5;
+  string target_user_id = 6;
+  SwapEventCancellationReason reason = 7;
+  repeated SwapEventParty unpaid_parties = 8;
+  repeated string unpaid_user_ids = 9;
+  google.protobuf.Timestamp occurred_at = 10;
+}
+
+// SwapCompleted is emitted when the Swap completes (immediately for
+// in-person/courier, or once all locker legs are paid). Ad closes both Ads
+// permanently and Reputation opens the post-deal review.
+message SwapCompleted {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string requester_ad_id = 3;
+  string target_ad_id = 4;
+  string requester_user_id = 5;
+  string target_user_id = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
