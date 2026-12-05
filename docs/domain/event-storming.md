@@ -34,7 +34,7 @@ The unified deal service, built as a **Modular Monolith** with two isolated logi
 
 | Actor | Command | Event | Policy afterwards |
 |---|---|---|---|
-| Requester | `RequestNegotiation` | `NegotiationOpened` | One of the 3 rights of the directed Ad pair (requester's Ad, target Ad) is consumed; if no right is left or an open pair already exists, the command is rejected and only the user sees an error (no event). Proposal version 1 is created with default values. Notification to the Ad owner. *(The open-negotiation counter and cap of 10 per Ad are postponed to Phase 2; see [ad.md](ad.md) and [parked-ideas.md](../product/parked-ideas.md).)* |
+| Requester | `RequestNegotiation` | `NegotiationOpened` | If an open pair already exists, the command is rejected and only the user sees an error (no event). Proposal version 1 is created with default values. Notification to the Ad owner. *(The request-right cap per directed Ad pair and the open-negotiation cap of 10 per Ad are postponed to Phase 2; see [parked-ideas.md](../product/parked-ideas.md).)* |
 | Ad owner | `AcceptNegotiation` | `NegotiationAccepted` | The negotiation room becomes active and the parties enter the bargaining phase. |
 | Ad owner | `DeclineNegotiation` | `NegotiationDeclined` | The negotiation is closed (`Closed(Declined)`). |
 | Either party | `WithdrawNegotiation` | `NegotiationWithdrawn` | The negotiation is closed (`Closed(Withdrawn)`). |
@@ -47,11 +47,8 @@ The unified deal service, built as a **Modular Monolith** with two isolated logi
 | System (full-approval Policy) | `ConcludeAgreement` | `AgreementReached` | 1. The negotiation moves to `WaitingForLock`.<br>2. The Swap module in Deal calls `ClaimLock` on the Ad service (synchronous). |
 
 **Request cap rule (per Ad pair):**
-- Each directed Ad pair (requester's Ad → target Ad) has 3 request rights. Every `RequestNegotiation` consumes one right at the moment it is sent; rejection, expiry and withdrawal add nothing to the counter.
-- On acceptance (`NegotiationAccepted`) only the accepted direction's record is deleted (the reverse direction is untouched). When either Ad becomes `Closed`, records for both directions involving that Ad are deleted.
-- A system cancellation before acceptance (`NegotiationCancelled`, for example the Ad was locked by another negotiation) gives the right back (deleting the record if zero).
 - Only one non-terminal negotiation is allowed per unordered Ad pair at a time.
-- The record is kept in the Negotiation module (Deal) and updated atomically in the same transaction that creates the negotiation; no Saga is needed.
+- The request-right cap (three requests per directed Ad pair) is deferred to Phase 2; see [parked-ideas.md](../product/parked-ideas.md).
 
 **Proposal snapshot rule (Snapshot Model):**
 - Every proposal has three components: `Proposal = (requester AdRef + target AdRef + Terms)`.
