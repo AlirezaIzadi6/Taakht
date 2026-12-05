@@ -14,8 +14,8 @@ option csharp_namespace = "Taakht.Deal.Negotiation.V1";
 // conclude) are not public RPCs.
 service NegotiationService {
   // RequestNegotiation starts a negotiation over the requester's Ad and a
-  // Published target Ad in the same city owned by another user. It consumes
-  // one request right and creates Proposal v1.
+  // Published target Ad in the same city owned by another user. It creates
+  // Proposal v1.
   rpc RequestNegotiation(RequestNegotiationRequest) returns (RequestNegotiationResponse) {
     option (google.api.http) = {
       post: "/v1/negotiations"
@@ -24,9 +24,8 @@ service NegotiationService {
   }
 
   // AcceptNegotiation is the target Ad owner's acceptance of the request.
-  // It moves the negotiation from Pending to Active, emits
-  // NegotiationAccepted, and deletes only the accepted direction's
-  // request-right record; the reverse direction is untouched.
+  // It moves the negotiation from Pending to Active and emits
+  // NegotiationAccepted.
   rpc AcceptNegotiation(AcceptNegotiationRequest) returns (AcceptNegotiationResponse) {
     option (google.api.http) = {post: "/v1/negotiations/{negotiation_id}/accept"};
   }
