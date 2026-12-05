@@ -4,9 +4,11 @@ package taakht.delivery.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// DeliveryService is the internal DeliveryProvider adapter contract (ACL)
-// for the external locker partner, implemented in Phase 1 by a mock.
-// It is not exposed through the public edge gateway.
+// DeliveryService is the contract of the DeliveryProvider anti-corruption
+// layer for the external locker partner, implemented in Phase 1 by a separate
+// mock service. Swap calls it; to report a payment the mock calls back into
+// SwapService.RecordLockerPayment, which is the direction the real partner's
+// webhook takes. It is not exposed through the public edge gateway.
 service DeliveryService {
   // CheckEligibility verifies whether a user is eligible to use the locker
   // service for a Swap leg.
@@ -17,7 +19,8 @@ service DeliveryService {
   rpc CreatePaymentSession(CreatePaymentSessionRequest) returns (CreatePaymentSessionResponse);
 
   // GetPaymentStatus queries the current payment status of a locker
-  // reservation (used for reconciliation if a webhook is missed).
+  // reservation. Swap uses it for reconciliation when a payment report was
+  // missed, before treating a leg as unpaid at the deadline.
   rpc GetPaymentStatus(GetPaymentStatusRequest) returns (GetPaymentStatusResponse);
 
   // CancelReservation cancels a locker reservation when a Swap is cancelled

@@ -7,11 +7,11 @@ import "google/protobuf/timestamp.proto";
 
 option csharp_namespace = "Taakht.Deal.Swap.V1";
 
-// SwapService is the public API (and internal webhook surface) of the Swap
-// module inside Deal. Public read RPCs identify the caller via x-user-id from
-// the verified JWT. There is no voluntary withdrawal or cancellation RPC after
-// a Swap is created; only the locker payment webhook and system deadline
-// sweeper drive state transitions.
+// SwapService is the public API of the Swap module inside Deal, plus the
+// entry point the DeliveryProvider uses to report a locker payment. Public
+// read RPCs identify the caller via x-user-id from the verified JWT. There is
+// no voluntary withdrawal or cancellation RPC after a Swap is created; only a
+// locker payment report and the payment deadline move a Swap.
 service SwapService {
   // GetSwap returns a Swap (including its Audit Vault and locker-leg payment
   // details) to one of its two participants. Non-participants receive NOT_FOUND.
@@ -20,30 +20,35 @@ service SwapService {
   }
 
   // ListSwaps returns the caller's Swaps. Phase 1 is a simple list;
-  // pagination and filters are Phase 2.
+  // pagination, filters and sorting are Phase 2.
   rpc ListSwaps(ListSwapsRequest) returns (ListSwapsResponse) {
     option (google.api.http) = {get: "/v1/swaps"};
   }
 
-  // RecordLockerPayment records a locker-fee payment notification delivered
-  // by the DeliveryProvider ACL/webhook adapter. Idempotent by (swap_id, party).
+  // RecordLockerPayment reports that one party paid the locker fee for their
+  // leg. The DeliveryProvider calls it, which is the same direction the real
+  // partner's webhook takes. Idempotent by (swap_id, party): a repeat for an
+  // already-paid leg changes nothing, and a payment after cancellation is
+  // refunded instead of reopening the Swap.
   rpc RecordLockerPayment(RecordLockerPaymentRequest) returns (RecordLockerPaymentResponse);
 }
 
 // SwapStatus is the lifecycle state of a Swap.
 enum SwapStatus {
   SWAP_STATUS_UNSPECIFIED = 0;
-  // Locking means ClaimLock is in flight with the Ad service; SwapCreated is
-  // not emitted yet and the Swap is not yet binding.
+  // Locking means the lock is in flight with the Ad service; SwapCreated is
+  // not emitted yet and the Swap is not yet binding. A Swap that never gets
+  // the lock is discarded and never reaches a public status.
   SWAP_STATUS_LOCKING = 1;
-  // AwaitingLockerPayment means ClaimLock succeeded and one or both legs use
-  // a locker, waiting for locker-fee payments within the one-hour deadline.
+  // AwaitingLockerPayment means the lock was granted and one or both legs use
+  // a locker, waiting for the locker fees within the one-hour deadline.
   SWAP_STATUS_AWAITING_LOCKER_PAYMENT = 2;
-  // Completed means the Swap succeeded (both locker legs paid, or
-  // in-person/courier handover) and CloseAd is issued.
+  // Completed means the Swap succeeded (every locker leg paid, or an
+  // in-person/courier handover) and the Ads are closed.
   SWAP_STATUS_COMPLETED = 3;
-  // Cancelled means the payment deadline expired and compensations
-  // (ReleaseLock, CancelReservation, Penalty) are issued.
+  // Cancelled means the payment deadline expired and the compensations ran:
+  // the Ad locks are released, the reservations cancelled, the penalties
+  // applied and the negotiation closed.
   SWAP_STATUS_CANCELLED = 4;
 }
 
