@@ -123,6 +123,14 @@ Each entry answers five questions: what the idea is, how it helps, why it is par
 
 These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/system hold, owner close, claim checklists, multi-item Ads, suspension docs/proto) are recorded in the Ad design and are not rewritten here.
 
+### Request-right cap (three requests per directed Ad pair)
+
+- **Idea:** each directed Ad pair (requester's Ad → target Ad) allows at most three requests. The module keeps a separate record keyed by the directed pair. A request consumes one right; acceptance deletes only the accepted direction's record; a system cancellation before acceptance refunds one right; decline, withdrawal and expiry do not refund; when an Ad closes, the records for both directions involving it are deleted. The one-open rule stays independent of this cap.
+- **How it helps:** limits spam requests between the same two Ads and pushes a pair toward a decision after a few attempts.
+- **Why parked:** the one-open rule and the 3-day/30-day clocks already bound most repeat behaviour, and the cap adds a separate write model and refund/cleanup rules that Phase 1 does not need to prove the negotiation flow. No live Phase 1 doc depends on it.
+- **What it needs:** the directed-pair record with an atomic increment against the cap, the refund and deletion rules on acceptance, cancellation and `AdClosed`, and a read surface for remaining rights.
+- **Revisit when:** a pair of Ads sees repeated rejected or expired requests, or spam between the same two Ads becomes a problem.
+
 ### Negotiation list pagination and filters
 
 - **Idea:** add pagination, status/role/Ad filters and sorting to `ListNegotiations`.
@@ -133,7 +141,7 @@ These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/
 
 ### Pair statistics, eligibility view and read models
 
-- **Idea:** expose incoming/outgoing open-negotiation counts, remaining request rights and pair eligibility, plus read-model projections for list/detail views.
+- **Idea:** expose incoming/outgoing open-negotiation counts, remaining request rights (once the request-right cap lands) and pair eligibility, plus read-model projections for list/detail views.
 - **How it helps:** the user sees how close they are to the limits and with whom they are negotiating; avoids trial-and-error requests.
 - **Why parked:** Phase 1 reports the request error and keeps the write tables; the stats are a derived read model, not a domain invariant.
 - **What it needs:** event-driven or synchronous projections, a pair/rights read model, consistent authorization and a rebuild path.
