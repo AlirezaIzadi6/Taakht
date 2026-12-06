@@ -67,6 +67,10 @@ message SwapCreated {
 }
 
 // LockerFeePaid is emitted when one party pays the locker fee for their leg.
+// It tells the other party that one leg is settled and their own leg is still
+// open, which is what moves them to pay within the one-hour deadline. It is
+// also the record that the leg was settled. It does not complete the Swap on
+// its own: SwapCompleted follows when every leg is paid.
 message LockerFeePaid {
   string swap_id = 1;
   string negotiation_id = 2;
