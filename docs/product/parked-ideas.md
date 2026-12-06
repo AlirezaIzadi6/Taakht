@@ -178,3 +178,11 @@ These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/
 - **Why parked:** concurrent edits are rare; one Proposal per new Ad version is simple and auditable in Phase 1.
 - **What it needs:** a debounce/batch window, rules for approvals/timers and event ordering.
 - **Revisit when:** metrics show concurrent Ad edits are common or users complain about proposal churn.
+
+### Locker eligibility check before a locker leg is agreed
+
+- **Idea:** before the parties can settle on a leg whose delivery method is locker, check that the user may actually use the locker service: their identity level with the partner (KYC) and a usable payment method. A user who fails the check cannot agree on a locker leg. A real `KYCProvider` replaces the mock once this check exists.
+- **How it helps:** a locker leg is agreed only when it can be paid for. Without the check, a party can agree on a leg they are unable to pay, and the deal fails an hour later on the payment deadline and costs them a penalty for something the system could have told them at agreement time.
+- **Why parked:** it needs a real identity level and a payment-method check at the partner, neither of which the mock stands in for convincingly. It also forces a decision the current model does not have: what happens when the check fails for a leg that is otherwise agreed, and whether the failure blocks a revision, a lock or the agreement itself.
+- **What it needs:** the partner's identity and payment-method contract, a real `KYCProvider` behind it, where the check belongs in the Terms flow, the rejection path with a stated reason, and a rule for a check that fails after a Proposal already carries a locker leg.
+- **Revisit when:** real locker handovers start, the partner exposes the checks, or users agree on locker legs they cannot pay for.

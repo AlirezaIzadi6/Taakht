@@ -4,7 +4,7 @@
 
 Negotiation owns the bargaining phase of a Deal: requests, proposals, approvals, the negotiation state, and the negotiation clocks. It starts with the first request and ends when the parties agree and the Swap outcome is known, when one party withdraws or declines, or when the system expires or cancels the negotiation.
 
-Negotiation does not own the Ad, its content or versions, the exclusive lock, Matching, chat, notifications, payments, KYC/locker eligibility checks, the locker reservation or the Swap lifecycle. The Ad is the authority for the Ad state and versions. The Swap module owns the physical exchange after the agreement. A negotiation records the Ad ids and versions the parties approved; it does not keep a copy of the Ad.
+Negotiation does not own the Ad, its content or versions, the exclusive lock, Matching, chat, notifications, payments, the locker reservation or the Swap lifecycle. The Ad is the authority for the Ad state and versions. The Swap module owns the physical exchange after the agreement. A negotiation records the Ad ids and versions the parties approved; it does not keep a copy of the Ad.
 
 No money moves through Taakht. The agreed price difference is recorded in the Terms and settled outside the system. Chat, viewing an Ad and notifications do not change a negotiation or extend its clock.
 
@@ -446,4 +446,5 @@ The following are deliberately deferred and are not part of the current model:
 - an optional in-person/courier time window in Terms;
 - `UserBlocked` and `AdSuspended`/`AdReinstated` policies;
 - coalescing multiple Ad edits into one Proposal;
+- the locker eligibility check (KYC and a payment method at the partner) before a locker leg is agreed;
 - admin read and admin actions on negotiations.
