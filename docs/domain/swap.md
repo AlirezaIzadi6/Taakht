@@ -10,7 +10,6 @@ Swap does **not** own:
 - **Ad content, versions, or the lock:** owned by Ad. Swap claims, releases and closes the Ads through the Ad service, and reads their current versions when the lock is refused.
 - **Money movement for the price difference:** Taakht holds no wallet or escrow; the agreed price difference is only recorded in the Audit Vault and settled directly between the parties outside the system.
 - **Locker partner state:** owned by the external locker partner, reached through `DeliveryProvider`. The anti-corruption layer belongs to Swap, and the partner is a separate service.
-- **Locker eligibility:** the agreed Terms are the authority for which legs exist and what they require. A locker leg reaches Swap already established as usable, so Swap neither re-checks eligibility nor offers a way for a binding agreement to fail on it.
 - **Trust scores, penalties, or post-deal reviews:** owned by Reputation, which reacts to the Swap outcome.
 - **Notifications or chat:** owned by Communication, which reacts to the Swap outcome.
 
@@ -187,7 +186,6 @@ Neither read changes a Swap.
 The following are deliberately deferred and recorded in [parked-ideas.md](../product/parked-ideas.md):
 
 - pagination, status filters and sorting on the swap list;
-- real `KYCProvider` identity verification before a locker reservation;
 - tracking locker drop-off, pick-up and disputes beyond the fee payment;
 - an optional handover time window for in-person and courier legs;
 - administrative reads and administrative cancellation of Swaps.

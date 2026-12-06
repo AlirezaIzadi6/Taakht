@@ -200,14 +200,6 @@ These are Swap-module items only. Ad-side and Negotiation-side Phase 2 items are
 - **What it needs:** a stable ordering and pagination tokens, filter indexes and consistent authorization.
 - **Revisit when:** a user has enough swaps that the simple list is impractical.
 
-### Real `KYCProvider` identity verification
-
-- **Idea:** verify a user's identity with a real provider before a locker reservation is created, instead of the Phase 1 mock that passes the seeded users.
-- **How it helps:** the locker is a physical handover of the other party's item; identity is the basis for holding someone accountable for a no-show.
-- **Why parked:** the mock returns fixed results and is enough to exercise the eligibility path; a real provider needs a contract, credentials and a decision on what happens to a failed check mid-swap.
-- **What it needs:** the real provider contract, a pass/fail policy for a leg that is already agreed, and a rule for a check that fails after the lock is granted.
-- **Revisit when:** real locker handovers start and the partner requires verified identities.
-
 ### Locker drop-off, pick-up and dispute tracking
 
 - **Idea:** follow the item through the locker beyond fee payment: dropped off, picked up, and a dispute when one side does not complete the physical handover.

@@ -62,4 +62,4 @@ A Swap whose locker leg has no reservation is picked up by the same retry proces
 
 ## The delivery provider
 
-`DeliveryProvider` is a separate service ([delivery mock](../../../mocks/delivery/README.md)). Swap holds a gRPC client for it as an infrastructure dependency; the domain depends on an interface, and the stub never appears in a domain type.
+`DeliveryProvider` is a separate service owned outside the Deal service. Swap holds a gRPC client for it as an infrastructure dependency; the domain depends on an interface, and the stub never appears in a domain type.
