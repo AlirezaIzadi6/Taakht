@@ -11,7 +11,7 @@ import "google/protobuf/timestamp.proto";
 // webhook takes. It is not exposed through the public edge gateway.
 service DeliveryService {
   // CheckEligibility verifies whether a user is eligible to use the locker
-  // service for a Swap leg.
+  // service for a Swap leg (reserved for Phase 2).
   rpc CheckEligibility(CheckEligibilityRequest) returns (CheckEligibilityResponse);
 
   // CreatePaymentSession creates a one-hour locker reservation and payment
