@@ -27,9 +27,10 @@ service SwapService {
 
   // RecordLockerPayment reports that one party paid the locker fee for their
   // leg. The DeliveryProvider calls it, which is the same direction the real
-  // partner's webhook takes. Idempotent by (swap_id, party): a repeat for an
-  // already-paid leg changes nothing, and a payment after cancellation is
-  // refunded instead of reopening the Swap.
+  // partner's webhook takes. Idempotent by (swap_id, reservation_id): Swap
+  // resolves which leg owns the reservation, a repeat for an already-paid leg
+  // changes nothing, and a late payment after cancellation triggers a refund
+  // instead of reopening the Swap.
   rpc RecordLockerPayment(RecordLockerPaymentRequest) returns (RecordLockerPaymentResponse);
 }
 
@@ -37,8 +38,9 @@ service SwapService {
 enum SwapStatus {
   SWAP_STATUS_UNSPECIFIED = 0;
   // Locking means the lock is in flight with the Ad service; SwapCreated is
-  // not emitted yet and the Swap is not yet binding. A Swap that never gets
-  // the lock is discarded and never reaches a public status.
+  // not emitted yet and the Swap is not yet binding. Visible to participants
+  // while waiting for Ad; if refused, the Swap moves to an internal LockRefused
+  // state and is excluded from public reads.
   SWAP_STATUS_LOCKING = 1;
   // AwaitingLockerPayment means the lock was granted and one or both legs use
   // a locker, waiting for the locker fees within the one-hour deadline.
@@ -88,8 +90,8 @@ message SwapPriceDifference {
   string currency = 2;
 }
 
-// AuditVault holds the immutable, frozen agreement snapshot captured when the
-// Swap becomes binding.
+// AuditVault holds the immutable, frozen agreement snapshot. frozen_at is set
+// once the lock succeeds and the Swap becomes binding (unset while LOCKING).
 message AuditVault {
   string proposal_id = 1;
   SwapAdRef requester_ad = 2;
@@ -112,7 +114,7 @@ message LockerLeg {
 
 // Swap represents the physical-exchange phase of a Deal.
 message Swap {
-  string swap_id = 1;
+  string id = 1;
   string negotiation_id = 2;
   string requester_user_id = 3;
   string target_user_id = 4;
@@ -128,14 +130,16 @@ message Swap {
 
 // SwapSummary is a compact representation for ListSwaps.
 message SwapSummary {
-  string swap_id = 1;
+  string id = 1;
   string negotiation_id = 2;
   string requester_ad_id = 3;
   string target_ad_id = 4;
-  SwapStatus status = 5;
-  google.protobuf.Timestamp payment_deadline = 6;
-  google.protobuf.Timestamp created_at = 7;
-  google.protobuf.Timestamp updated_at = 8;
+  string requester_user_id = 5;
+  string target_user_id = 6;
+  SwapStatus status = 7;
+  google.protobuf.Timestamp payment_deadline = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
 }
 
 message GetSwapRequest {
@@ -154,9 +158,8 @@ message ListSwapsResponse {
 
 message RecordLockerPaymentRequest {
   string swap_id = 1;
-  SwapParty party = 2;
-  string reservation_id = 3;
-  google.protobuf.Timestamp paid_at = 4;
+  string reservation_id = 2;
+  google.protobuf.Timestamp paid_at = 3;
 }
 
 message RecordLockerPaymentResponse {
