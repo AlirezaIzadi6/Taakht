@@ -24,7 +24,10 @@ service DeliveryService {
   rpc GetPaymentStatus(GetPaymentStatusRequest) returns (GetPaymentStatusResponse);
 
   // CancelReservation cancels a locker reservation when a Swap is cancelled
-  // (for example on payment timeout). Idempotent by reservation_id.
+  // (for example on payment timeout). Idempotent by reservation_id across
+  // PENDING, PAID, EXPIRED, and CANCELLED states: if the reservation was
+  // already PAID prior to cancellation, cancelling it also refunds that
+  // payment.
   rpc CancelReservation(CancelReservationRequest) returns (CancelReservationResponse);
 
   // RefundPayment triggers a refund when a late payment arrives after the

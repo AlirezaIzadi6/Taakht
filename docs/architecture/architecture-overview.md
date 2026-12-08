@@ -22,7 +22,7 @@ Decision: no side service is merely "assumed or consumed from Divar". Each sits 
 | `AuthProvider` | Login / JWT | Issues an RS256 JWT for a seeded user; the password field is ignored (no password check), and there are no sessions or revocation | Real validation |
 | `TaxonomyProvider` | Reads Divar's category taxonomy and city/neighbourhood division | A small fixed dataset | Real integration with Divar's taxonomy |
 | `KYCProvider` | Higher-level identity verification for locker handover | Not used: the locker eligibility check it serves is deferred | Integration with a real KYC service |
-| `DeliveryProvider` | Integration with the **locker** (the only handover method with an external partner), user eligibility check, receiving payment and status webhooks, payment status inquiry, `CancelReservation` | Mock with fixed/simulated statuses (behind an ACL) | Integration with a real locker partner |
+| `DeliveryProvider` | Integration with the **locker** (the only handover method with an external partner), receiving payment and status webhooks, payment status inquiry, `CancelReservation`, `RefundPayment` (user eligibility check deferred to Phase 2) | Mock with fixed/simulated statuses (behind an ACL) | Integration with a real locker partner |
 | `ReportProvider` | Abuse reports (any user can be reported, even without a shared deal or negotiation: fake Ad, harassment, fraud intent) | Records a simple entry; the review workflow is the admin queue described in the Reputation service | Integration with Divar's real abuse-report system |
 | `NotificationProvider` | Sending notifications to external channels (Divar OHS) | Mostly a mock | Integration with Divar's messaging system |
 

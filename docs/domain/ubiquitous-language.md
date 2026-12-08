@@ -31,7 +31,7 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 | Term | Kind | Precise definition |
 |---|---|---|
 | **Audit Vault** | Value Object | The immutable snapshot inside a Swap of what the parties agreed: the Proposal id, both Ad refs with their versions, both delivery methods and the price difference. It is the evidence of the agreement and never changes after the Swap is created. |
-| **Locker Leg** | Entity | One party's side of a locker handover inside a Swap: the user, the reservation with the locker partner, the payment link and the payment state. A Swap has one leg per leg whose agreed delivery method is locker, so none, one or two. |
+| **Locker Leg** | Entity | One party's side of a locker handover inside a Swap: the user, the reservation with the locker partner, the payment link and the payment state. A Swap has one Locker Leg per party whose agreed delivery method is locker, so none, one or two. |
 | **Locker Fee** | Domain Concept | The fee a party pays the locker partner for their own leg, paid directly to the partner and never through Taakht. Non-payment within the payment deadline is what makes a Swap fail. |
 | **Payment Deadline** | Domain Concept | The one-hour window, measured from the moment a Swap starts waiting for the locker fee, within which every locker leg must be paid. It exists only when at least one leg uses a locker. |
 

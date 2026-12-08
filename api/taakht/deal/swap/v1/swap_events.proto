@@ -67,21 +67,25 @@ message SwapCreated {
 }
 
 // LockerFeePaid is emitted when one party pays the locker fee for their leg.
-// It tells the other party that one leg is settled and their own leg is still
-// open, which is what moves them to pay within the one-hour deadline. It is
-// also the record that the leg was settled. It does not complete the Swap on
-// its own: SwapCompleted follows when every leg is paid.
+// When all_legs_paid is false, it tells the other party that one leg is
+// settled and their own leg is still open before the one-hour deadline. When
+// all_legs_paid is true, every leg is now settled (SwapCompleted follows in the
+// same transition) and no remaining-leg reminder is needed.
 message LockerFeePaid {
   string swap_id = 1;
   string negotiation_id = 2;
   SwapEventParty party = 3;
   string user_id = 4;
   string reservation_id = 5;
-  google.protobuf.Timestamp occurred_at = 6;
+  string requester_user_id = 6;
+  string target_user_id = 7;
+  bool all_legs_paid = 8;
+  google.protobuf.Timestamp occurred_at = 9;
 }
 
 // PaymentTimedOut is emitted when the one-hour locker-fee deadline expires
-// with one or both locker legs unpaid.
+// with one or both locker legs unpaid. Reputation reacts to it to apply
+// penalties to unpaid_user_ids.
 message PaymentTimedOut {
   string swap_id = 1;
   string negotiation_id = 2;
@@ -93,9 +97,10 @@ message PaymentTimedOut {
 }
 
 // SwapCancelled is emitted when the Swap Saga cancels (e.g. after PaymentTimedOut).
-// Ad releases the lock on both Ads, DeliveryProvider cancels reservations,
-// Negotiation closes as Closed(Cancelled(SWAP_CANCELLED)), and Reputation applies
-// penalties to unpaid_user_ids.
+// Negotiation reacts to it to close as Closed(Cancelled(SWAP_CANCELLED)); the
+// Swap Saga itself releases the Ad locks (AdService.ReleaseLock) and cancels
+// reservations (DeliveryService.CancelReservation), while Reputation reacts to
+// PaymentTimedOut.
 message SwapCancelled {
   string swap_id = 1;
   string negotiation_id = 2;

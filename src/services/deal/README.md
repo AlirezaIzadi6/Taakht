@@ -32,7 +32,7 @@ One PostgreSQL database for Deal, with a separate schema per module. A module ne
 
 The Swap is persisted in `Locking` **before** the claim is sent to Ad, and Ad's answer is applied afterwards. Persisting after the call instead would mean a crash between Ad committing the claim and Deal recording the Swap; the retry would mint a new Swap id, and Ad would refuse the second claimant for the same two Ads, destroying a valid agreement and leaving both Ads locked with no owner.
 
-The same record is what makes a repeated `AgreementReached` delivery reuse one Swap id instead of racing a second claim.
+The same record (keyed by `(negotiation_id, proposal_id)`) is what makes a repeated `AgreementReached` delivery reuse one Swap id instead of racing a second claim, and once a refused attempt moves internally to `LockRefused`, any late redelivery for that agreement is ignored rather than retried.
 
 ### Event and step in one transaction
 
@@ -42,17 +42,18 @@ The relay publishes the outbox rows to Kafka with at-least-once delivery ([ADR 0
 
 ### Confirmation of external steps
 
-An external step — claim, close, release, cancel a reservation, refund — may fail after the local transaction committed. The Swap aggregate holds domain state only; whether an external call has been acknowledged is **not** aggregate state. It is tracked beside the Swap, in a step record read by the retry process:
+An external step — notifying Negotiation of the lock outcome, claim, close, release, cancel a reservation, refund — may fail after the local transaction committed. The Swap aggregate holds domain state only; whether a downstream step has been acknowledged is **not** aggregate state. It is tracked beside the Swap, in a step record read by the retry process:
 
 | Step | Recorded when |
 |---|---|
 | Ad claim | the lock is answered and applied |
+| Negotiation lock outcome | Negotiation has recorded the lock outcome (success, `AlreadyLocked`, or `VersionChanged`) |
 | Ad closure | both Ads are closed after `Completed` |
 | Ad release | the lock is released after `Cancelled` |
 | Reservation cancellation | every reservation held by a locker leg is cancelled |
 | Late-payment refund | a payment that arrived after `Cancelled` is refunded |
 
-A step that is not confirmed is retried until it is. Retrying is idempotent on both sides: the domain guards the state transition, and each external operation is idempotent by Swap id or reservation id. Nothing here is a domain rule — the domain rule is the outcome ("a cancellation frees the Ads and cancels the reservations"), and this is how that outcome is reached after a failure.
+A step that is not confirmed is retried until it is. `Ad closure` waits until `Negotiation lock outcome` is confirmed so `AdClosed` can never arrive on `ad.events` while Negotiation is still `WaitingForLock`. Retrying is idempotent on both sides: the domain guards the state transition, and each external operation is idempotent by Swap id or reservation id. Nothing here is a domain rule — the domain rule is the outcome ("a cancellation frees the Ads and cancels the reservations"), and this is how that outcome is reached after a failure.
 
 ### Sweepers
 
