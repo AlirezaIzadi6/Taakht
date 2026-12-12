@@ -186,3 +186,49 @@ These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/
 - **Why parked:** it needs a real identity level and a payment-method check at the partner, neither of which the mock stands in for convincingly. It also forces a decision the current model does not have: what happens when the check fails for a leg that is otherwise agreed, and whether the failure blocks a revision, a lock or the agreement itself.
 - **What it needs:** the partner's identity and payment-method contract, a real `KYCProvider` behind it, where the check belongs in the Terms flow, the rejection path with a stated reason, and a rule for a check that fails after a Proposal already carries a locker leg.
 - **Revisit when:** real locker handovers start, the partner exposes the checks, or users agree on locker legs they cannot pay for.
+
+---
+
+## Reputation Phase 2 (deliberately deferred)
+
+These are Reputation-service items omitted from [reputation.md](../domain/reputation.md) and the initial `taakht.reputation.v1` contracts. They fit onto the same per-user event-stream model when scheduled.
+
+### Trust score calculation, calibration, and `TrustScoreUpdated` publishing
+
+- **Idea:** add a derived `trust_score` to `UserReputation` and `user_reputations`, finalize the scoring formula, penalty weights, and minimum reporter score threshold for instant-effect abuse reports (`instant_effect` / `INSTANT_APPLIED`), and publish `TrustScoreUpdated` on `reputation.events` for Matching to use in ranking.
+- **How it helps:** lets Matching rank trustworthy users higher and lets high-standing reporters act without waiting for an admin.
+- **Why parked:** Phase 1 proves the event-sourced write path (`SwapCompleted`, `PaymentTimedOut`, `ReportAbuse`) with factual projections only, avoiding placeholder weights before the formula is decided and before Matching consumes trust scores.
+- **What it needs:** calibrated formula weights and threshold values ([open-items.md](../open-items.md)), adding `trust_score` to `user_reputations` (rebuilt via event replay), `instant_effect` + `REPORT_STATUS_INSTANT_APPLIED` on `AbuseReport`, `TrustScoreUpdated` in `reputation_events.proto`, and Matching consumption.
+- **Revisit when:** Matching enables trust-based ranking or enough swap/report history exists to tune weights.
+
+### Post-deal satisfaction reviews (`SubmitReview`)
+
+- **Idea:** after `SwapCompleted`, ask each party whether they were satisfied with the deal within a review window (currently 5 days), storing a `Review` entity (`(swap_id, reviewer_user_id)`) on the reviewed user's stream and feeding their internal trust score without showing reviews publicly.
+- **How it helps:** captures soft signals (such as arriving late or poor communication) that payment timeouts and abuse reports do not cover.
+- **Why parked:** the answer shape (yes/no vs score) and exact window are still open ([open-items.md](../open-items.md)), and Phase 1 focuses on recording swap outcomes and abuse reports first.
+- **What it needs:** decided answer shape and window, `SubmitReview` RPC, `ReviewSubmitted` store/integration events, a `reviews` projection, and score-formula integration.
+- **Revisit when:** post-swap feedback is prioritized after the core Swap and Reputation store are running.
+
+### Admin report review, objections, penalty waivers, and user suspension
+
+- **Idea:** add admin endpoints (`role=admin`) for `ConfirmReport`, `RejectReport`, `UpholdObjection`, `DismissObjection`, `WaivePenalty`, `SuspendUser`, and `ReinstateUser`, plus user-facing `FileObjection` against active penalties, user suspensions, and `AdSuspended`.
+- **How it helps:** completes Stack Overflow-style moderation (`CONFIRMED` / `REJECTED` reports, `ABUSE` / `FALSE_REPORT` penalties, `WAIVED` penalties, `Objection` appeals with one per penalty or suspension and no deadline, and manual `Active` ⇄ `Suspended` user status), while dropping bad reporters' scores via `FalseReport` facts on the reporter's stream so single-stream replay stays self-contained.
+- **Why parked:** Phase 1 has no admin endpoints across services; recording reports as `RECORDED` captures the data safely until the admin workflow lands.
+- **What it needs:** admin authorization enforcement (`x-user-role`), admin queue read endpoints, `CONFIRMED`/`REJECTED` + `decided_at` on `AbuseReport`, `ABUSE`/`FALSE_REPORT` + `WAIVED` + `waived_at` on `Penalty`, `Objection` (`Pending` → `Upheld` | `Dismissed`) and `UserSuspension` proto/store contracts, `objections` and `user_suspensions` projections, cross-stream reporter penalty handling, and Ad/Deal coordination for `UserSuspended`/`AdSuspended`.
+- **Revisit when:** admin moderation endpoints are built across Ad, Deal, and Reputation.
+
+### Two-way user blocking (`BlockUser` / `UnblockUser`)
+
+- **Idea:** let a user block another user (`UserBlock` stored on the blocker's stream so only the blocker can lift it), maintaining a symmetric `blocked_pairs` projection and emitting `UserBlocked` / `UserUnblocked` so Deal, Matching, and Communication refuse new requests, hide Ads/matches, and block new chat messages while leaving binding Agreements/Swaps untouched.
+- **How it helps:** gives users immediate safety control over harassment or unwanted counterparties.
+- **Why parked:** already marked Phase 2 across Negotiation, Matching, and Communication designs because it spans four services' read models and policies.
+- **What it needs:** `BlockUser` / `UnblockUser` RPCs, `UserBlocked` / `UserUnblocked` store and integration events, `blocked_pairs` projection, and consumers in Deal, Matching, and Communication.
+- **Revisit when:** safety controls are wired across Communication, Matching, and Deal.
+
+### Anti-collusion pair cap and list pagination
+
+- **Idea:** enforce a cap on deals between the same pair of users in a time window using the indexed `(stream_id, other_party_user_id, occurred_at, event_type)` columns in the event store, and add pagination/filters to `ListMyReports` and `ListMyPenalties`.
+- **How it helps:** prevents trust-score farming through fake swaps between colluding accounts and keeps large report/penalty lists manageable.
+- **Why parked:** Phase 1 only records raw history (`CompletedSwapRecorded` with `other_party_user_id`) and keeps list endpoints simple.
+- **What it needs:** the pair-cap threshold and time window, a query model over the indexed event-store columns, and cursor pagination on list RPCs.
+- **Revisit when:** score-gaming prevention or long user histories become practical concerns.

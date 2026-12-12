@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package taakht.reputation.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Reputation.V1";
+
+// Internal event-store payload messages persisted inside Reputation's
+// append-only event store (ADR 0021 and docs/guidelines/reputation-event-store.md).
+// Keeping them under api/ lets buf lint and buf breaking guard schema
+// evolution in CI because stored events live forever.
+
+// StorePenaltyReason classifies a persisted penalty fact.
+enum StorePenaltyReason {
+  STORE_PENALTY_REASON_UNSPECIFIED = 0;
+  STORE_PENALTY_REASON_PAYMENT_TIMEOUT = 1;
+}
+
+// StorePenaltyWeight records whether a full or half penalty was persisted.
+enum StorePenaltyWeight {
+  STORE_PENALTY_WEIGHT_UNSPECIFIED = 0;
+  STORE_PENALTY_WEIGHT_FULL = 1;
+  STORE_PENALTY_WEIGHT_HALF = 2;
+}
+
+// StoreReportReason classifies a persisted abuse-report fact.
+enum StoreReportReason {
+  STORE_REPORT_REASON_UNSPECIFIED = 0;
+  STORE_REPORT_REASON_FAKE_AD = 1;
+  STORE_REPORT_REASON_HARASSMENT = 2;
+  STORE_REPORT_REASON_FRAUD_INTENT = 3;
+  STORE_REPORT_REASON_NO_SHOW_OR_NON_PAYMENT = 4;
+  STORE_REPORT_REASON_OTHER = 5;
+}
+
+// StoreReportTargetKind identifies the context attached to a persisted report.
+enum StoreReportTargetKind {
+  STORE_REPORT_TARGET_KIND_UNSPECIFIED = 0;
+  STORE_REPORT_TARGET_KIND_USER = 1;
+  STORE_REPORT_TARGET_KIND_AD = 2;
+  STORE_REPORT_TARGET_KIND_NEGOTIATION = 3;
+  STORE_REPORT_TARGET_KIND_SWAP = 4;
+  STORE_REPORT_TARGET_KIND_CHAT = 5;
+}
+
+// CompletedSwapRecorded is appended to each participant's stream when
+// SwapCompleted arrives from Deal.
+message CompletedSwapRecorded {
+  string swap_id = 1;
+  string negotiation_id = 2;
+  string counterparty_user_id = 3;
+  google.protobuf.Timestamp completed_at = 4;
+}
+
+// PenaltyRecorded is appended to each unpaid user's stream from Deal's
+// PaymentTimedOut event.
+message PenaltyRecorded {
+  string penalty_id = 1;
+  StorePenaltyReason reason = 2;
+  StorePenaltyWeight weight = 3;
+  string source_id = 4;
+  string counterparty_user_id = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+}
+
+// AbuseReportRecorded is appended to the target user's stream when ReportAbuse
+// is accepted.
+message AbuseReportRecorded {
+  string report_id = 1;
+  string reporter_user_id = 2;
+  StoreReportReason reason = 3;
+  string description = 4;
+  StoreReportTargetKind target_kind = 5;
+  string target_reference_id = 6;
+  string idempotency_key = 7;
+  google.protobuf.Timestamp occurred_at = 8;
+}

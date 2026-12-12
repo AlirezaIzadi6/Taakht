@@ -1,0 +1,30 @@
+# Reputation test matrix
+
+Design-level unit matrix for the Reputation service. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [reputation.md](../domain/reputation.md); see [README.md](README.md) for the overall testing approach.
+
+Every row is a unit test against the Reputation domain and application handlers, with test doubles for the event store, outbox, and projection ports.
+
+| ID | Scenario | Given | When | Then | Level |
+|---|---|---|---|---|---|
+| R-H01 | Lazy rehydration on empty stream | User `u1` has zero events in the event store | Rehydrate `UserReputation` for `u1` | Version is `0` and all collections are empty; no `UserProvisioned` event exists | Unit |
+| R-H02 | `SwapCompleted` records both streams | `SwapCompleted` for `swap1` between `u1` and `u2` | Reputation handles `SwapCompleted` | `CompletedSwapRecorded` is appended to both `u1` (counterparty `u2`) and `u2` (counterparty `u1`) streams with `version = 1`; `user_reputations` updates `completed_swaps_count` for both | Unit |
+| R-H03 | `PaymentTimedOut` with one unpaid party | `PaymentTimedOut` for `swap1` with `unpaid_user_ids = [u2]` | Reputation handles `PaymentTimedOut` | `PenaltyRecorded` (`PAYMENT_TIMEOUT`, `FULL`, `source_id = swap1`) is appended to `u2`'s stream only; `u1` is untouched; `penalties` has one `ACTIVE` row for `u2`; `PenaltyApplied` is emitted | Unit |
+| R-H04 | `PaymentTimedOut` with both parties unpaid | `PaymentTimedOut` for `swap1` with `unpaid_user_ids = [u1, u2]` | Reputation handles `PaymentTimedOut` | `PenaltyRecorded` (`PAYMENT_TIMEOUT`, `HALF`) is appended to both `u1` and `u2` streams; two `PenaltyApplied` events are emitted | Unit |
+| R-H05 | `ReportAbuse` against user without prior swap | Caller `u1`, target `u2`, no prior Swap or Negotiation between them | `u1` calls `ReportAbuse` with `HARASSMENT` and `target_kind = USER` | `AbuseReportRecorded` is appended to `u2`'s stream with counterparty `u1`; `abuse_reports` row has status `RECORDED`; `AbuseReported` is emitted | Unit |
+| R-H06 | `ReportAbuse` tied to an Ad, Negotiation, Swap, or Chat | Caller `u1`, target `u2` | `u1` calls `ReportAbuse` with `FAKE_AD`, `target_kind = AD`, `target_reference_id = ad1` | Report is recorded with `target_kind = AD` and `target_reference_id = ad1`; `AbuseReported` carries both fields | Unit |
+| R-H07 | User reads own reports and penalties | `u1` submitted `r1`; `u2` submitted `r2`; `u2` has penalty `p1` | `u1` calls `GetReport(r1)`, `GetReport(r2)`, `ListMyReports`, and `u2` calls `ListMyPenalties` | `u1` sees `r1` in `GetReport` and `ListMyReports`, gets `NOT_FOUND` for `r2`; `u2` sees `p1` in `ListMyPenalties` | Unit |
+| R-H08 | Projection rebuild from event replay | Streams contain `CompletedSwapRecorded`, `PenaltyRecorded`, and `AbuseReportRecorded` events | Projections are cleared and rebuilt by replaying all streams in `(stream_id, version)` order | `user_reputations`, `penalties`, and `abuse_reports` match the original projected state identically | Unit |
+| R-E01 | Duplicate `SwapCompleted` or `PaymentTimedOut` | `swap1` already recorded on streams (or duplicate event delivery) | Same `SwapCompleted` or `PaymentTimedOut` arrives again | Idempotent no-op; no second `CompletedSwapRecorded`, no second `PenaltyRecorded`, and no duplicate `PenaltyApplied` | Unit |
+| R-E02 | Expected-version optimistic concurrency conflict | `u2`'s stream is at version `1`; two concurrent writes both expect version `1` | Both writes attempt to append version `2` | First succeeds at version `2`; second fails the expected-version check and retries cleanly from rehydrated version `2` | Unit |
+| R-E03 | Self-report rejected | Caller `u1` | `u1` calls `ReportAbuse` with `target_user_id = u1` (or empty `target_user_id`) | Rejected (`INVALID_ARGUMENT`); no event appended and no outbox row | Unit |
+| R-E04 | Invalid report reason, description, or target reference | Caller `u1`, target `u2` | `ReportAbuse` with `UNSPECIFIED` reason/target_kind, `OTHER` with empty description, description > 2,000 chars, `USER` with non-empty reference, or `AD`/`SWAP` with empty reference | Rejected (`INVALID_ARGUMENT`); no event appended | Unit |
+| R-E05 | `ReportAbuse` retry idempotency | `u1` submitted `ReportAbuse` with `idempotency_key = "k1"` | `u1` retries `ReportAbuse` with `"k1"` and identical fields, then reuses `"k1"` with a different target or reason | Identical retry returns the original `AbuseReport` without a second event; mismatched reuse is rejected (`INVALID_ARGUMENT`) | Unit |
+| R-E06 | Duplicate report on same specific target reference | `u1` already reported `u2` for `(AD, ad1)` | `u1` calls `ReportAbuse` again against `u2` with `(AD, ad1)` and a new `idempotency_key` | Rejected (`ALREADY_EXISTS`); no second event appended | Unit |
+| R-E07 | Upcasting older event schema versions | Stream contains a `v1` event payload alongside a `v2` upcaster | Rehydrate `UserReputation` from stream | Reader selects upcaster via `schema_version`, transforms `v1` to current shape in memory without modifying stored bytes | Unit |
+| R-E08 | Unhandled `deal.events` ignored | `SwapCreated`, `LockerFeePaid`, `SwapCancelled`, or Negotiation events arrive on `deal.events` | Reputation consumer receives each event | Ignored cleanly without altering any stream or projection | Unit |
+| R-E09 | Malformed `SwapCompleted` or `PaymentTimedOut` rejected | Event has empty ids, `requester_user_id == target_user_id`, empty `unpaid_user_ids`, or non-participant in `unpaid_user_ids` | Reputation consumer handles the event | Rejected as permanent failure without mutating streams or projections | Unit |
+
+## Notes
+
+- All rows are unit tests. Deal Swap emission, Kafka consumer plumbing, and concurrent storage-constraint race tests belong to integration tests.
+- Deferred features (trust-score formula and publishing, reviews, admin moderation, objections, user suspension, two-way blocking, and anti-collusion pair caps) are outside this matrix.

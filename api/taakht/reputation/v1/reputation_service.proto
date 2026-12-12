@@ -1,0 +1,150 @@
+syntax = "proto3";
+
+package taakht.reputation.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Reputation.V1";
+
+// ReputationService exposes the abuse-report and penalty read API of the
+// Reputation service. The caller is identified via x-user-id from the verified
+// JWT.
+service ReputationService {
+  // ReportAbuse records an abuse report against another user (optionally tied
+  // to an Ad, Negotiation, Swap, or Chat) and emits AbuseReported.
+  rpc ReportAbuse(ReportAbuseRequest) returns (ReportAbuseResponse) {
+    option (google.api.http) = {
+      post: "/v1/reputation/reports"
+      body: "*"
+    };
+  }
+
+  // GetReport returns an abuse report submitted by the calling user. Reports
+  // submitted by other users return NOT_FOUND without revealing existence.
+  rpc GetReport(GetReportRequest) returns (GetReportResponse) {
+    option (google.api.http) = {get: "/v1/reputation/reports/{report_id}"};
+  }
+
+  // ListMyReports returns all abuse reports submitted by the calling user.
+  rpc ListMyReports(ListMyReportsRequest) returns (ListMyReportsResponse) {
+    option (google.api.http) = {get: "/v1/reputation/reports"};
+  }
+
+  // ListMyPenalties returns all penalties recorded on the calling user's own
+  // account.
+  rpc ListMyPenalties(ListMyPenaltiesRequest) returns (ListMyPenaltiesResponse) {
+    option (google.api.http) = {get: "/v1/reputation/penalties"};
+  }
+}
+
+// ReportReason classifies the misconduct reported in ReportAbuse.
+enum ReportReason {
+  REPORT_REASON_UNSPECIFIED = 0;
+  REPORT_REASON_FAKE_AD = 1;
+  REPORT_REASON_HARASSMENT = 2;
+  REPORT_REASON_FRAUD_INTENT = 3;
+  REPORT_REASON_NO_SHOW_OR_NON_PAYMENT = 4;
+  REPORT_REASON_OTHER = 5;
+}
+
+// ReportTargetKind identifies what context (if any) an abuse report refers to.
+enum ReportTargetKind {
+  REPORT_TARGET_KIND_UNSPECIFIED = 0;
+  REPORT_TARGET_KIND_USER = 1;
+  REPORT_TARGET_KIND_AD = 2;
+  REPORT_TARGET_KIND_NEGOTIATION = 3;
+  REPORT_TARGET_KIND_SWAP = 4;
+  REPORT_TARGET_KIND_CHAT = 5;
+}
+
+// ReportStatus is the lifecycle state of an AbuseReport.
+enum ReportStatus {
+  REPORT_STATUS_UNSPECIFIED = 0;
+  REPORT_STATUS_RECORDED = 1;
+}
+
+// PenaltyReason classifies why a penalty was recorded.
+enum PenaltyReason {
+  PENALTY_REASON_UNSPECIFIED = 0;
+  PENALTY_REASON_PAYMENT_TIMEOUT = 1;
+}
+
+// PenaltyWeight records whether a full or half penalty was applied.
+// When both parties miss a locker payment deadline, each receives HALF.
+enum PenaltyWeight {
+  PENALTY_WEIGHT_UNSPECIFIED = 0;
+  PENALTY_WEIGHT_FULL = 1;
+  PENALTY_WEIGHT_HALF = 2;
+}
+
+// PenaltyStatus is the lifecycle state of a Penalty.
+enum PenaltyStatus {
+  PENALTY_STATUS_UNSPECIFIED = 0;
+  PENALTY_STATUS_ACTIVE = 1;
+}
+
+// AbuseReport represents a misconduct report recorded against a target user.
+message AbuseReport {
+  string id = 1;
+  string reporter_user_id = 2;
+  string target_user_id = 3;
+  ReportReason reason = 4;
+  string description = 5;
+  ReportTargetKind target_kind = 6;
+  string target_reference_id = 7;
+  ReportStatus status = 8;
+  google.protobuf.Timestamp reported_at = 9;
+}
+
+// Penalty represents a negative mark recorded on a user's reputation stream.
+message Penalty {
+  string id = 1;
+  string user_id = 2;
+  PenaltyReason reason = 3;
+  PenaltyWeight weight = 4;
+  // Identifier of the causal source (e.g. swap_id for PAYMENT_TIMEOUT).
+  string source_id = 5;
+  string counterparty_user_id = 6;
+  PenaltyStatus status = 7;
+  google.protobuf.Timestamp applied_at = 8;
+}
+
+message ReportAbuseRequest {
+  // User being reported. Must differ from the calling user (x-user-id).
+  string target_user_id = 1;
+  // Required reason for the report.
+  ReportReason reason = 2;
+  // Optional details (max 2000 chars); required when reason is REPORT_REASON_OTHER.
+  string description = 3;
+  // Required target context kind (USER when no Ad/Negotiation/Swap/Chat is attached).
+  ReportTargetKind target_kind = 4;
+  // Required when target_kind is AD, NEGOTIATION, SWAP, or CHAT; empty for USER.
+  string target_reference_id = 5;
+  // Optional client-provided idempotency key for safe retries, scoped per reporter.
+  string idempotency_key = 6;
+}
+
+message ReportAbuseResponse {
+  AbuseReport report = 1;
+}
+
+message GetReportRequest {
+  string report_id = 1;
+}
+
+message GetReportResponse {
+  AbuseReport report = 1;
+}
+
+message ListMyReportsRequest {}
+
+message ListMyReportsResponse {
+  repeated AbuseReport reports = 1;
+}
+
+message ListMyPenaltiesRequest {}
+
+message ListMyPenaltiesResponse {
+  repeated Penalty penalties = 1;
+}

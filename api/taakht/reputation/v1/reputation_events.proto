@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package taakht.reputation.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option csharp_namespace = "Taakht.Reputation.V1";
+
+// Integration events published by the Reputation service on the
+// reputation.events Kafka topic. The partition key is the affected user's id
+// (user_id for PenaltyApplied; target_user_id for AbuseReported). Event
+// messages and enums are separate from the API messages and from the internal
+// event-store payload messages. The event id is the outbox row id; consumers
+// dedupe it in their inbox/processed_events table.
+
+// ReputationEventPenaltyReason classifies why a penalty was applied.
+enum ReputationEventPenaltyReason {
+  REPUTATION_EVENT_PENALTY_REASON_UNSPECIFIED = 0;
+  REPUTATION_EVENT_PENALTY_REASON_PAYMENT_TIMEOUT = 1;
+}
+
+// ReputationEventPenaltyWeight indicates whether a full or half penalty applied.
+enum ReputationEventPenaltyWeight {
+  REPUTATION_EVENT_PENALTY_WEIGHT_UNSPECIFIED = 0;
+  REPUTATION_EVENT_PENALTY_WEIGHT_FULL = 1;
+  REPUTATION_EVENT_PENALTY_WEIGHT_HALF = 2;
+}
+
+// ReputationEventReportReason classifies the misconduct in an AbuseReported event.
+enum ReputationEventReportReason {
+  REPUTATION_EVENT_REPORT_REASON_UNSPECIFIED = 0;
+  REPUTATION_EVENT_REPORT_REASON_FAKE_AD = 1;
+  REPUTATION_EVENT_REPORT_REASON_HARASSMENT = 2;
+  REPUTATION_EVENT_REPORT_REASON_FRAUD_INTENT = 3;
+  REPUTATION_EVENT_REPORT_REASON_NO_SHOW_OR_NON_PAYMENT = 4;
+  REPUTATION_EVENT_REPORT_REASON_OTHER = 5;
+}
+
+// ReputationEventReportTargetKind identifies the context attached to a report.
+enum ReputationEventReportTargetKind {
+  REPUTATION_EVENT_REPORT_TARGET_KIND_UNSPECIFIED = 0;
+  REPUTATION_EVENT_REPORT_TARGET_KIND_USER = 1;
+  REPUTATION_EVENT_REPORT_TARGET_KIND_AD = 2;
+  REPUTATION_EVENT_REPORT_TARGET_KIND_NEGOTIATION = 3;
+  REPUTATION_EVENT_REPORT_TARGET_KIND_SWAP = 4;
+  REPUTATION_EVENT_REPORT_TARGET_KIND_CHAT = 5;
+}
+
+// PenaltyApplied is emitted when a penalty is recorded on a user's stream
+// following PaymentTimedOut from Deal.
+message PenaltyApplied {
+  string penalty_id = 1;
+  string user_id = 2;
+  ReputationEventPenaltyReason reason = 3;
+  ReputationEventPenaltyWeight weight = 4;
+  string source_id = 5;
+  string counterparty_user_id = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// AbuseReported is emitted when a user submits a valid ReportAbuse command.
+// The partition key is target_user_id, matching the target user's event stream.
+message AbuseReported {
+  string report_id = 1;
+  string target_user_id = 2;
+  string reporter_user_id = 3;
+  ReputationEventReportReason reason = 4;
+  ReputationEventReportTargetKind target_kind = 5;
+  string target_reference_id = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
