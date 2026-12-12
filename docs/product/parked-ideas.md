@@ -186,3 +186,40 @@ These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/
 - **Why parked:** it needs a real identity level and a payment-method check at the partner, neither of which the mock stands in for convincingly. It also forces a decision the current model does not have: what happens when the check fails for a leg that is otherwise agreed, and whether the failure blocks a revision, a lock or the agreement itself.
 - **What it needs:** the partner's identity and payment-method contract, a real `KYCProvider` behind it, where the check belongs in the Terms flow, the rejection path with a stated reason, and a rule for a check that fails after a Proposal already carries a locker leg.
 - **Revisit when:** real locker handovers start, the partner exposes the checks, or users agree on locker legs they cannot pay for.
+---
+
+## Swap Phase 2 (deliberately deferred)
+
+These are Swap-module items only. Ad-side and Negotiation-side Phase 2 items are recorded above and in the Ad design.
+
+### Swap list pagination, filters and sorting
+
+- **Idea:** add pagination, status filters and sorting to the swap list.
+- **How it helps:** a user with many past swaps can find the one they mean instead of scanning a full list.
+- **Why parked:** Phase 1 needs a working simple list and a single swap view; everything else is a read-model concern that does not prove the swap flow.
+- **What it needs:** a stable ordering and pagination tokens, filter indexes and consistent authorization.
+- **Revisit when:** a user has enough swaps that the simple list is impractical.
+
+### Locker drop-off, pick-up and dispute tracking
+
+- **Idea:** follow the item through the locker beyond fee payment: dropped off, picked up, and a dispute when one side does not complete the physical handover.
+- **How it helps:** today a Swap ends when the fees are paid, but the item may still never change hands; this closes the gap between "paid" and "actually exchanged".
+- **Why parked:** it needs locker hardware or partner events that Phase 1 does not have, and it adds states after what is currently the terminal state of a Swap.
+- **What it needs:** partner drop-off and pick-up notifications, new states after completion, a dispute model and a rule for which party is penalised.
+- **Revisit when:** the locker partner exposes occupancy events or users report no-shows after paying.
+
+### Optional in-person/courier handover time window
+
+- **Idea:** let the parties record an expected handover window for in-person and courier legs, as part of the Terms.
+- **How it helps:** the parties agree on when to meet instead of coordinating it entirely outside the system, which reduces no-shows.
+- **Why parked:** the delivery method and price difference are the core of the Terms; the locker already has its own session timing, and in-person parties coordinate themselves in chat.
+- **What it needs:** a time-window value object, validation, Terms and proto changes, and display and notification rules. It touches the Negotiation Terms as well, so it is not a Swap-only change.
+- **Revisit when:** users need a recorded handover window or disputes arise from unstated meeting times.
+
+### Administrative swap read and administrative cancellation
+
+- **Idea:** let an administrator inspect Swaps and cancel one that is stuck, for example when the provider is permanently unavailable or both parties ask for help.
+- **How it helps:** an operator can unblock a Swap without touching the database, and can resolve cases the deadline cannot.
+- **Why parked:** Phase 1 has no admin surface, and a stuck Swap already recovers through the compensation retries, so the automatic path covers the realistic failures.
+- **What it needs:** an admin authorization model, an admin read surface, and a cancellation path that runs the same compensations as the deadline while recording an administrative reason.
+- **Revisit when:** an operator has to intervene in a live Swap, or the retries cannot clear a failure on their own.

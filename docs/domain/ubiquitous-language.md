@@ -10,7 +10,7 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 |---|---|---|
 | **Deal** | Bounded Context / Service | The largest container of a deal in Taakht, implemented as a Modular Monolith in .NET. It contains both the negotiation phase (Negotiation) and the physical exchange (Swap). There is no event called `DealCreated`; the name is only an architectural boundary. |
 | **Negotiation** | Module / Aggregate Root | The first phase of a Deal: the human world of bargaining, changing minds and uncertainty. It starts with the first request and ends with agreement and Swap outcome, decline, withdrawal, expiry, or cancellation. See [negotiation.md](negotiation.md). |
-| **Swap** | Module / Aggregate Root | The second phase of a Deal: the definite, physical and logistical world. It is born only after `AgreementReached` is emitted and the exclusive lock (`ExclusiveLockAcquired`) is acquired, and it records the evidence (Audit Vault) and relays the locker-fee payment. |
+| **Swap** | Module / Aggregate Root | The second phase of a Deal: the definite, physical and logistical world. It starts when `AgreementReached` is emitted and becomes binding only once the exclusive lock (`ExclusiveLockAcquired`) is acquired, so a Swap that never gets the lock is discarded. It records the evidence (**Audit Vault**) and relays the locker-fee payment. See [swap.md](swap.md). |
 
 ---
 
@@ -26,7 +26,18 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 
 ---
 
-## 3. Verbs and actions (Commands & Actions)
+## 3. Entities and documents inside a swap
+
+| Term | Kind | Precise definition |
+|---|---|---|
+| **Audit Vault** | Value Object | The immutable snapshot inside a Swap of what the parties agreed: the Proposal id, both Ad refs with their versions, both delivery methods and the price difference. It is the evidence of the agreement and never changes after the Swap is created. |
+| **Locker Leg** | Entity | One party's side of a locker handover inside a Swap: the user, the reservation with the locker partner, the payment link and the payment state. A Swap has one Locker Leg per party whose agreed delivery method is locker, so none, one or two. |
+| **Locker Fee** | Domain Concept | The fee a party pays the locker partner for their own leg, paid directly to the partner and never through Taakht. Non-payment within the payment deadline is what makes a Swap fail. |
+| **Payment Deadline** | Domain Concept | The one-hour window, measured from the moment a Swap starts waiting for the locker fee, within which every locker leg must be paid. It exists only when at least one leg uses a locker. |
+
+---
+
+## 4. Verbs and actions (Commands & Actions)
 
 To avoid overlap and conflicts between concepts, these verbs are standardised strictly:
 
@@ -45,7 +56,7 @@ To avoid overlap and conflicts between concepts, these verbs are standardised st
 
 ---
 
-## 4. Reputation and trust lifecycle
+## 5. Reputation and trust lifecycle
 
 | Term | Kind | Precise definition |
 |---|---|---|

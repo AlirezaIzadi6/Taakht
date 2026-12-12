@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package taakht.delivery.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// DeliveryService is the contract of the DeliveryProvider anti-corruption
+// layer for the external locker partner, implemented in Phase 1 by a separate
+// mock service. Swap calls it; to report a payment the mock calls back into
+// SwapService.RecordLockerPayment, which is the direction the real partner's
+// webhook takes. It is not exposed through the public edge gateway.
+service DeliveryService {
+  // CheckEligibility verifies whether a user is eligible to use the locker
+  // service for a Swap leg (reserved for Phase 2).
+  rpc CheckEligibility(CheckEligibilityRequest) returns (CheckEligibilityResponse);
+
+  // CreatePaymentSession creates a one-hour locker reservation and payment
+  // session for one Swap leg, idempotently by idempotency_key.
+  rpc CreatePaymentSession(CreatePaymentSessionRequest) returns (CreatePaymentSessionResponse);
+
+  // GetPaymentStatus queries the current payment status of a locker
+  // reservation. Swap uses it for reconciliation when a payment report was
+  // missed, before treating a leg as unpaid at the deadline.
+  rpc GetPaymentStatus(GetPaymentStatusRequest) returns (GetPaymentStatusResponse);
+
+  // CancelReservation cancels a locker reservation when a Swap is cancelled
+  // (for example on payment timeout). Idempotent by reservation_id across
+  // PENDING, PAID, EXPIRED, and CANCELLED states: if the reservation was
+  // already PAID prior to cancellation, cancelling it also refunds that
+  // payment.
+  rpc CancelReservation(CancelReservationRequest) returns (CancelReservationResponse);
+
+  // RefundPayment triggers a refund when a late payment arrives after the
+  // reservation was already cancelled. Idempotent by reservation_id.
+  rpc RefundPayment(RefundPaymentRequest) returns (RefundPaymentResponse);
+}
+
+// LockerPaymentStatus represents the partner-side state of a locker payment session.
+enum LockerPaymentStatus {
+  LOCKER_PAYMENT_STATUS_UNSPECIFIED = 0;
+  LOCKER_PAYMENT_STATUS_PENDING = 1;
+  LOCKER_PAYMENT_STATUS_PAID = 2;
+  LOCKER_PAYMENT_STATUS_CANCELLED = 3;
+  LOCKER_PAYMENT_STATUS_EXPIRED = 4;
+}
+
+message CheckEligibilityRequest {
+  string user_id = 1;
+  string city_id = 2;
+}
+
+message CheckEligibilityResponse {
+  bool eligible = 1;
+  string reason = 2;
+}
+
+message CreatePaymentSessionRequest {
+  // Idempotency key, typically "<swap_id>:<party>".
+  string idempotency_key = 1;
+  string swap_id = 2;
+  string user_id = 3;
+  string ad_id = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message CreatePaymentSessionResponse {
+  string reservation_id = 1;
+  string payment_url = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message GetPaymentStatusRequest {
+  string reservation_id = 1;
+}
+
+message GetPaymentStatusResponse {
+  string reservation_id = 1;
+  LockerPaymentStatus status = 2;
+  google.protobuf.Timestamp paid_at = 3;
+}
+
+message CancelReservationRequest {
+  string reservation_id = 1;
+  string reason = 2;
+}
+
+message CancelReservationResponse {
+  string reservation_id = 1;
+  bool cancelled = 2;
+}
+
+message RefundPaymentRequest {
+  string reservation_id = 1;
+  string reason = 2;
+}
+
+message RefundPaymentResponse {
+  string reservation_id = 1;
+  bool refunded = 2;
+}
