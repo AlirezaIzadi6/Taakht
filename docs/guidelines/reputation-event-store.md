@@ -30,10 +30,10 @@ Copy the streams in order, keeping their versions, then rebuild the projections.
 
 ## The payload of an event
 
-- The payload is a Protobuf message, kept as bytes in the table, with the same toolchain as the other contracts ([ADR 0012](../adr/0012-describe-kafka-events-in-protobuf.md)). `buf breaking` runs in CI on these messages too, because events live forever and a breaking change would be costly to find late.
+- The payload is a Protobuf message (defined in [reputation_store_events.proto](../../api/taakht/reputation/v1/reputation_store_events.proto)), kept as bytes in the table, with the same toolchain as the other contracts ([ADR 0012](../adr/0012-describe-kafka-events-in-protobuf.md)). `buf breaking` runs in CI on these messages too, because events live forever and a breaking change would be costly to find late.
 - The fields a query needs sit in their own indexed columns next to the payload: the user (the stream), the other party of a pair, the time and the event type. The anti-collusion cap, which counts deals between two users in a time window, reads those columns, not the payload.
 - The schema version of the previous section is stored in a column as well, so an upcaster can be chosen without decoding the payload.
 
 ## To decide when building
 
-These are reversible, and the projections can always be rebuilt by replaying the events, so they wait for the implementation: when the projections are updated (in the append transaction or by a worker), snapshots, and the query model of the anti-collusion cap.
+These are reversible, and the projections can always be rebuilt by replaying the events, so they wait for the implementation: when general read-model projections are updated (in the append transaction or by a worker—projections whose unique constraints enforce command idempotency or deduplication, such as `abuse_reports`, update in the append transaction), snapshots, and the query model of the anti-collusion cap.
