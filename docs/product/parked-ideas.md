@@ -115,7 +115,6 @@ Each entry answers five questions: what the idea is, how it helps, why it is par
 - **Why parked:** requires dynamic category attributes and checklist schemas in the Taxonomy service, which only serves basic categories and locations in phase 1. The core barter flow functions without it.
 - **What it needs:** Taxonomy API and storage for per-category checklist schemas, dynamic client form rendering, and storing asserted items in `AdVersion`.
 - **Revisit when:** Taxonomy expands beyond basic tree navigation, or counterparties frequently dispute item condition.
-- **Revisit when:** a user interface is planned.
 
 ---
 
@@ -157,10 +156,10 @@ These are Negotiation-module items only. Ad-side Phase 2 items (the 10-open cap/
 
 ### Optional in-person/courier time window
 
-- **Idea:** include an optional time range in the Terms for in-person/courier legs.
-- **How it helps:** the parties can record an expected handover window.
-- **Why parked:** the delivery method + price difference are the core; the locker uses its own session, and in-person parties coordinate. It adds Terms/proto/UI complexity.
-- **What it needs:** a time-window value object, validation, Terms/proto changes and display/notification rules.
+- **Idea:** include an optional expected handover time window in the Terms for in-person/courier legs.
+- **How it helps:** the parties record when they plan to meet instead of coordinating entirely outside the system, which reduces no-shows.
+- **Why parked:** the delivery method + price difference are the core of the Terms; the locker uses its own session timing, and in-person parties coordinate in chat. It adds Terms, proto, Swap, and UI complexity.
+- **What it needs:** a time-window value object, validation, Terms/proto changes (touching both Negotiation and Swap), and display/notification rules.
 - **Revisit when:** users need a recorded handover window or disputes arise from unstated timing.
 
 ### `UserBlocked` and `AdSuspended` policies
@@ -208,14 +207,6 @@ These are Swap-module items only. Ad-side and Negotiation-side Phase 2 items are
 - **Why parked:** it needs locker hardware or partner events that Phase 1 does not have, and it adds states after what is currently the terminal state of a Swap.
 - **What it needs:** partner drop-off and pick-up notifications, new states after completion, a dispute model and a rule for which party is penalised.
 - **Revisit when:** the locker partner exposes occupancy events or users report no-shows after paying.
-
-### Optional in-person/courier handover time window
-
-- **Idea:** let the parties record an expected handover window for in-person and courier legs, as part of the Terms.
-- **How it helps:** the parties agree on when to meet instead of coordinating it entirely outside the system, which reduces no-shows.
-- **Why parked:** the delivery method and price difference are the core of the Terms; the locker already has its own session timing, and in-person parties coordinate themselves in chat.
-- **What it needs:** a time-window value object, validation, Terms and proto changes, and display and notification rules. It touches the Negotiation Terms as well, so it is not a Swap-only change.
-- **Revisit when:** users need a recorded handover window or disputes arise from unstated meeting times.
 
 ### Administrative swap read and administrative cancellation
 

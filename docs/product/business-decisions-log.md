@@ -1,38 +1,40 @@
 # Consolidated Business Decisions: Taakht Project (Divar)
 
-This file keeps the decisions finalised in the business discussions so nothing is lost when the summary is written. (The refined output of this file is in `business-summary.md`; this version is the rougher, more detailed one.)
+This log records why key business decisions were made or revised. For the current product picture, see [business-summary.md](business-summary.md).
 
 ## Revenue model
-- Instead of assuming a "fixed ad fee" (which does not hold for the whitelisted low-value categories, since they are generally listed for free on Divar), the revenue model sits on Divar's proven pattern: **paid matching priority (Priority Matching Tier)**.
-- ~~Part of the commitment deposit as a processing fee.~~ **Obsolete (1405/07/11):** the deposit and any money in the system were removed; only matching priority remains.
+- **Current decision:** Paid matching priority (**Priority Matching Tier**), following Divar's proven pattern, is the sole revenue source.
+- **Rationale:** Fixed ad fees do not hold for the whitelisted low-value categories, which are generally listed for free on Divar.
+- **Previous revision (1405/07/11):** An earlier idea to take a processing fee from a commitment deposit was dropped when deposits and all money movement were removed from the platform.
 
 ## Tax evasion / lack of formal registration of deal value
-- Decision: the risk is treated as negligible because the scope is limited to low-value goods.
-- Refinement: since the out-of-scope categories (gold, cars, digital goods) are permanent, not temporary, the caveat "if the scope expands" was irrelevant and was removed. The only remaining point is value growth inside the current categories (for example an expensive sofa); the solution of an overall value cap for this was rejected (next item), so this risk remains as a small, accepted possibility with no extra containment mechanism.
+- **Current decision:** Accepted as a small residual risk with no extra containment mechanism.
+- **Rationale:** Out-of-scope categories (gold, cars, digital goods) are permanently excluded. Value growth inside the allowed categories (for example an expensive sofa) remains possible, and an overall value cap was rejected (see below).
 
 ## Cannibalisation of Nardeban (ladder) / urgent ads
-- Decision: negligible risk, even with item value growth inside the current categories, because Nardeban is not used to any meaningful degree in these categories (books, tools, sofas, sports equipment), regardless of item price.
-- An overall value cap for items eligible for swapping: **rejected**, not needed.
+- **Current decision:** Negligible risk; an overall value cap for swappable items is **rejected**.
+- **Rationale:** Nardeban is not used to any meaningful degree in the whitelisted categories (books, tools, sofas, sports equipment), regardless of item price.
 
-## Logistics risk (loss/damage in transit by courier or locker)
-- Separated from item-condition mismatch: a condition mismatch is between two users (no platform arbitration), but damage in transit is the logistics partner's fault, not the deal parties'.
-- **Revision (1405/07/11):** this risk applies only to **locker** handover; the courier is coordinated by the parties themselves and is no concern of the platform.
-- Decision: contractual liability with the locker partner (Ganjeh); the partner must accept a duty to compensate up to the value declared in the initial checklist; the platform only forwards the claim and does not enter content arbitration.
+## Logistics risk (loss/damage in transit)
+- **Current decision:** Contractual liability with the locker partner (Ganjeh) up to the declared value; the platform only forwards the claim and does not arbitrate item condition.
+- **Rationale:** Transit damage by a logistics partner is distinct from an item-condition mismatch between users (where the platform does not arbitrate).
+- **Previous revision (1405/07/11):** Narrowed to **locker** handover only; courier handover is coordinated directly by the parties and is outside platform responsibility.
 
 ## Existing informal competitors
-- Not yet examined. Working assumption for now: Divar has the advantage because of network effects (more ads = better chance of a match + historical price data), not merely because it is "bigger".
-- Real research was added to the work-in-progress list (`open-items.md`).
+- **Current decision:** Working assumption is that Divar's advantage rests on network effects (more ads → higher match probability + historical price data), not merely size.
+- **Status:** Real competitor research is still open ([open-items.md](../open-items.md)).
 
-## Unsourced figures (90% ghosting, 15% versus 2% conversion target)
-- Decision: these figures are removed from the document; only the qualitative direction of the claim is kept (for example "the conversion rate of traditional methods is very low" without a claimed exact number).
+## Unsourced figures (90% ghosting, 15% vs. 2% conversion target)
+- **Current decision:** Removed from product docs; only qualitative direction is kept (e.g. traditional swap channels have low conversion) without claiming unverified numbers.
 
 ## Legal liability model (no platform arbitration)
-- Decision: stated in the document as a known limitation; not solved in this phase.
+- **Current decision:** Documented as an accepted limitation; not solved in Phase 1.
 
-## ~~Escrow and internal wallet~~ (obsolete, 1405/07/11)
-- ~~Both are mocked.~~ **New decision:** the platform locks or holds no money; financial transactions (such as the price difference) are entirely the parties' responsibility. Escrow, wallet, deposit, commission on money and the PSP licensing issue were removed from the scope.
-- Accepted limitation: the platform does not guarantee payment; the risk of the price difference not being paid is the parties'.
-- The risk of "money laundering through a fake price difference" is no longer a platform risk (money does not pass through us); whether the agreed amount in the Proposal needs a cap or a flag is open.
+## Escrow and internal wallet (removed, 1405/07/11)
+- **Current decision:** The platform locks or holds no money. Any price difference is settled directly between the parties; escrow, internal wallet, deposits, transaction commissions, and PSP licensing are out of scope.
+- **Accepted limitation:** The platform does not guarantee off-system payment of a price difference.
+- **Previous revision (1405/07/11):** Replaced the earlier plan to mock escrow and an internal wallet.
+- **Open follow-up:** Money laundering through a fake price difference is no longer a platform intermediary risk, but whether the agreed amount in a Proposal needs a cap or flag remains open ([open-items.md](../open-items.md)).
 
 ---
-*Date: 1405/06/19 (2026-09-10)*
+*Initial log: 1405/06/19 (2026-09-10). Last revised: 1405/07/11.*
