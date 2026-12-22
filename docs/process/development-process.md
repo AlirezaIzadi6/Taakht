@@ -10,7 +10,7 @@ Decisions about the team's way of working (a team of two). Architecture decision
 
 ## Tools and work tracking
 - Platform: **GitHub**, for issue tracking and pull/merge requests.
-- Tasks are linked to an **Epic** and get **Story Points**.
+- Tasks get **Story Points**; how a task is written and tracked is in [issue-conventions.md](issue-conventions.md).
 - **Milestones** are used; for now open, without an exact time-box.
 - After development, each task is linked to a merge request and **the other person does a code review**.
 
