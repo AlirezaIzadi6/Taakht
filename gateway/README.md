@@ -13,7 +13,7 @@ The single public entry point for the API: REST/JSON in, gRPC out, JWT validatio
 |---|---|---|---|
 | `POST /v1/auth/login` (`/v1/auth/*`) | `auth:9204` | no | Public route; issues the RS256 token. |
 | `GET /v1/taxonomy/*` | `taxonomy:9201` | no | Public route; categories, cities, and active neighbourhoods. |
-| `POST /v1/ads` (`/v1/ads`) | `ad:9090` | yes | The Ad service is not in Compose yet; a valid request returns 503. |
+| `POST /v1/ads` (`/v1/ads*`) | `ad:9101` | yes | Ad service (Slice 1: create, get, get version, list mine). |
 | Matching | `matching:9090` | yes | Placeholder in the config comments. |
 | Deal | `deal:9090` | yes | Placeholder. |
 | Reputation | `reputation:9090` | yes | Placeholder. |

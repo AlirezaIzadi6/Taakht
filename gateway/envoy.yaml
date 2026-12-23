@@ -125,7 +125,7 @@ static_resources:
                   address:
                     socket_address:
                       address: ad
-                      port_value: 9090
+                      port_value: 9101
 
     - name: taxonomy
       type: STRICT_DNS

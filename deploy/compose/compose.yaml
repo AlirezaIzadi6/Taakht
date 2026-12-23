@@ -117,6 +117,30 @@ services:
       timeout: 3s
       retries: 5
 
+  ad:
+    build:
+      context: ../..
+      dockerfile: src/services/ad/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      taxonomy:
+        condition: service_healthy
+    environment:
+      GRPC_ADDR: ":9101"
+      HTTP_ADDR: ":8101"
+      DATABASE_URL: "postgres://ad:${AD_DB_PASSWORD:-ad}@postgres:5432/ad?sslmode=disable"
+      TAXONOMY_GRPC_ADDR: "taxonomy:9201"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-dev-internal-token}
+      OTEL_SERVICE_NAME: ad
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8101/readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   # Envoy edge: REST/JSON to gRPC, JWT validation and claim forwarding. It is the
   # only published port; the auth mock and the future services stay internal (#59).
   gateway:
@@ -128,6 +152,8 @@ services:
       auth:
         condition: service_started
       taxonomy:
+        condition: service_started
+      ad:
         condition: service_started
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
