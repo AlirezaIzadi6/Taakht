@@ -5,7 +5,11 @@
 **/obj
 deploy
 docs
-gen
+gen/*
+!gen/go
+gen/go/*
+!gen/go/go.mod
+!gen/go/go.sum
 spikes
 tests
 tools
