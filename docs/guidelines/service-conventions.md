@@ -47,5 +47,5 @@ The same names in every service, without a service prefix, because each service 
 ## Go
 
 - One module per service, and one for `libs/goplatform` (ADR 0004).
-- A service finds the platform library with a `replace` directive in its own `go.mod` (`replace ... => ../../libs/goplatform`). A `go.work` file is not used: `go mod tidy` ignores it and would try to download the library. Not tried in this repository yet.
-- Migrations use goose: numbered SQL files embedded in the service and applied by the platform library when the service starts. Not tried yet. .NET services choose their own tool.
+- A service finds the platform library with a `replace` directive in its own `go.mod` (`replace ... => ../../../libs/goplatform`). A `go.work` file is not used: `go mod tidy` ignores it and would try to download the library.
+- Migrations use goose: numbered SQL files embedded in the service and applied by `libs/goplatform/postgres` when the service starts. .NET services choose their own tool.
