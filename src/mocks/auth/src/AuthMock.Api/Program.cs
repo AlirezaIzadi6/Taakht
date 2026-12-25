@@ -26,10 +26,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 var app = builder.Build();
 
-if (app.Logger.IsEnabled(LogLevel.Information))
-{
-    app.Logger.LogInformation("Loaded {UserCount} seeded users from {UsersFile}", seedUsers.Count, usersPath);
-}
+Log.SeededUsersLoaded(app.Logger, seedUsers.Count, usersPath);
 
 app.MapGrpcService<AuthGrpcService>();
 app.MapGet("/healthz", () => Results.Ok());
@@ -81,3 +78,9 @@ static string ReadUsersPath(IConfiguration configuration)
 }
 
 public partial class Program;
+
+internal static partial class Log
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Loaded {UserCount} seeded users from {UsersFile}")]
+    public static partial void SeededUsersLoaded(ILogger logger, int userCount, string usersFile);
+}
