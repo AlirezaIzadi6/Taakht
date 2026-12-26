@@ -52,7 +52,7 @@ The gateway is the only public entry point. On a laptop it listens on `http://lo
 | `make seed` | Logs in through the auth mock and seeds demo Ads (12 named-user + 1000 bulk Ads) through the Envoy gateway (`tools/seed-ads`); idempotent. |
 | `make gateway` | Rebuilds the Envoy gateway image after a proto or gateway config change. |
 | `make dev-keys` | Creates the RS256 dev key pair and JWKS in `.dev-keys/` when missing; safe to re-run. |
-| `make up` | Creates the dev keys first, then starts Postgres, Kafka, the auth mock and the Envoy gateway with Docker Compose and creates the Kafka topics. The edge is at `http://localhost:8080`. `make down` stops them and keeps the data; `make reset` stops them and deletes the data. |
+| `make up` | Creates the dev keys first, then starts Postgres, Kafka, the auth and taxonomy mocks, the Ad service, and the Envoy gateway with Docker Compose and creates the Kafka topics. The edge is at `http://localhost:8080`. `make down` stops them and keeps the data; `make reset` stops them and deletes the data. |
 | `make up-server` | The same for the shared server: only the base compose file; only the gateway publishes a port. |
 
 Run `make` with no arguments to list all targets.
