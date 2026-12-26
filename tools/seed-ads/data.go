@@ -9,76 +9,6 @@ func int32Ptr(v int32) *int32 {
 	return &v
 }
 
-var hotLeafCategories = []string{
-	"book-student-literature",
-	"camping-outdoor",
-	"pot-kettle",
-	"furniture",
-	"clothing",
-	"stationery",
-}
-
-var otherLeafCategories = []string{
-	"home-catering",
-	"cooking-utensils",
-	"dining-table",
-	"bookcase-shelf",
-	"carpet",
-	"rugs-woolen-cloth",
-	"bed-pillow-blanket",
-	"shoes-belt-bag",
-	"personal-toys",
-	"childrens-furniture",
-	"training",
-	"leisure-hobbies-toys",
-	"toolbox",
-}
-
-var parentCategories = []string{
-	"kitchen-utensils",
-	"furniture-wood",
-	"clothing-and-shoes",
-	"leisure-hobbies",
-	"sport-leisure",
-}
-
-var tehranHubNeighbourhoods = []string{
-	"thr-amir-abad",
-	"thr-fatemi",
-	"thr-behjat-abad",
-	"thr-iranshahr",
-	"thr-jahad",
-	"thr-keshavarz-park-laleh",
-	"thr-jamalzadeh",
-}
-
-var shirazHubNeighbourhoods = []string{
-	"shz-afif-abad",
-	"shz-eram",
-	"shz-ghasrodasht",
-	"shz-bagh-e-takht",
-	"shz-molasadra",
-	"shz-zand",
-}
-
-var activeTehranNeighbourhoods = []string{
-	"thr-abbas-abad-andisheh", "thr-amir-abad", "thr-amjadieh", "thr-ararat",
-	"thr-bahar", "thr-behjat-abad", "thr-fatemi", "thr-felestin-enghelab",
-	"thr-iranshahr", "thr-jahad", "thr-jamalzadeh", "thr-jomhuri",
-	"thr-keshavarz-park-laleh", "thr-kuy-nasr", "thr-nezami-ganjavi", "thr-saeei",
-	"thr-sanaei", "thr-sattarkhan", "thr-shadman", "thr-shahrara-patris",
-	"thr-sheikh-hadi", "thr-sohrevardi-bagh-saba", "thr-tehran-vila", "thr-towhid",
-	"thr-valfajr", "thr-valiasr", "thr-vanak", "thr-yousef-abad",
-}
-
-var activeShirazNeighbourhoods = []string{
-	"shz-20-metri-cinema-saadi", "shz-abiverdi", "shz-afif-abad", "shz-bagh-e-takht",
-	"shz-chanchaneh", "shz-chogia", "shz-eram", "shz-ghasrodasht",
-	"shz-hava-bord", "shz-jomhuri", "shz-khold-barin", "shz-molasadra",
-	"shz-neshat", "shz-pasdaran", "shz-rahmat-abad", "shz-saadi-cinema",
-	"shz-valiasr", "shz-zand", "shz-zerehi-amirkabir",
-}
-
 var bulkDescriptions = []string{
 	"تمیز و سالم، کم\u200cاستفاده، آماده معاوضه",
 	"در حد نو، با جعبه و لوازم کامل",
@@ -110,18 +40,22 @@ func buildBulkUserSlots() []string {
 	return slots
 }
 
-func pickWeightedLeaf(rng *rand.Rand) string {
-	if rng.IntN(2) == 0 {
-		return hotLeafCategories[rng.IntN(len(hotLeafCategories))]
+func pickWeightedLeaf(rng *rand.Rand, hotLeaves, otherLeaves []string) string {
+	if len(otherLeaves) == 0 || (len(hotLeaves) > 0 && rng.IntN(2) == 0) {
+		return hotLeaves[rng.IntN(len(hotLeaves))]
 	}
-	return otherLeafCategories[rng.IntN(len(otherLeafCategories))]
+	return otherLeaves[rng.IntN(len(otherLeaves))]
 }
 
-func pickDistinctWeightedLeaves(rng *rand.Rand, n int) []string {
+func pickDistinctWeightedLeaves(rng *rand.Rand, hotLeaves, otherLeaves []string, n int) []string {
+	total := len(hotLeaves) + len(otherLeaves)
+	if n > total {
+		n = total
+	}
 	chosen := make([]string, 0, n)
 	seen := make(map[string]bool, n)
 	for len(chosen) < n {
-		c := pickWeightedLeaf(rng)
+		c := pickWeightedLeaf(rng, hotLeaves, otherLeaves)
 		if !seen[c] {
 			seen[c] = true
 			chosen = append(chosen, c)
@@ -131,11 +65,15 @@ func pickDistinctWeightedLeaves(rng *rand.Rand, n int) []string {
 }
 
 // GenerateBulkAds produces count deterministic demo Ads across u0001..u0500 (1..5 ads/user),
-// with hub-weighted active neighbourhoods in Tehran (65%) and Shiraz (35%) and Zipf-like categories.
-func GenerateBulkAds(count int) []DemoAd {
-	if count <= 0 {
+// using categories and active neighbourhoods from catalog (Tehran 65%, Shiraz 35%).
+func GenerateBulkAds(count int, catalog TaxonomyCatalog) []DemoAd {
+	if count <= 0 || len(catalog.LeafCategories) == 0 || len(catalog.TehranActive) == 0 || len(catalog.ShirazActive) == 0 {
 		return nil
 	}
+
+	hotLimit := min(6, len(catalog.LeafCategories))
+	hotLeaves := catalog.LeafCategories[:hotLimit]
+	otherLeaves := catalog.LeafCategories[hotLimit:]
 
 	rng := rand.New(rand.NewPCG(42, 100))
 	userSlots := buildBulkUserSlots()
@@ -144,17 +82,17 @@ func GenerateBulkAds(count int) []DemoAd {
 
 	for i := 1; i <= count; i++ {
 		username := userSlots[(i-1)%len(userSlots)]
-		categoryID := pickWeightedLeaf(rng)
+		categoryID := pickWeightedLeaf(rng, hotLeaves, otherLeaves)
 
 		// 65% Tehran, 35% Shiraz; 60% inside central hub, 40% across all active neighbourhoods.
 		inTehran := (i-1)%20 < 13
-		allPool := activeTehranNeighbourhoods
-		hubPool := tehranHubNeighbourhoods
+		allPool := catalog.TehranActive
+		hubPool := catalog.TehranHub
 		if !inTehran {
-			allPool = activeShirazNeighbourhoods
-			hubPool = shirazHubNeighbourhoods
+			allPool = catalog.ShirazActive
+			hubPool = catalog.ShirazHub
 		}
-		inHub := rng.IntN(10) < 6
+		inHub := len(hubPool) > 0 && rng.IntN(10) < 6
 		nbPool := allPool
 		if inHub {
 			nbPool = hubPool
@@ -175,24 +113,24 @@ func GenerateBulkAds(count int) []DemoAd {
 				distIdx = 0 // 20% strict 2 km
 			}
 			criteria = &Criteria{
-				TargetCategoryIDs:      pickDistinctWeightedLeaves(rng, 2+rng.IntN(3)),
+				TargetCategoryIDs:      pickDistinctWeightedLeaves(rng, hotLeaves, otherLeaves, 2+rng.IntN(3)),
 				TargetNeighbourhoodIDs: pickDistinct(rng, targetNbPool, 3+rng.IntN(3)),
 				MaxDistanceKm:          int32Ptr(distances[distIdx]),
 			}
 		case roll < 17:
 			// 25%: specific weighted categories (2..3) + whole city + distance (5 or 10 km).
 			criteria = &Criteria{
-				TargetCategoryIDs: pickDistinctWeightedLeaves(rng, 2+rng.IntN(2)),
+				TargetCategoryIDs: pickDistinctWeightedLeaves(rng, hotLeaves, otherLeaves, 2+rng.IntN(2)),
 				MaxDistanceKm:     int32Ptr(distances[1+rng.IntN(2)]),
 			}
-		case roll < 19:
+		case roll < 19 && len(catalog.ParentCategories) > 0:
 			// 10%: parent category + whole city or hub + distance (5 or 10 km).
 			var targetNbs []string
 			if rng.IntN(2) == 0 {
 				targetNbs = pickDistinct(rng, nbPool, 3+rng.IntN(3))
 			}
 			criteria = &Criteria{
-				TargetCategoryIDs:      []string{parentCategories[rng.IntN(len(parentCategories))]},
+				TargetCategoryIDs:      []string{catalog.ParentCategories[rng.IntN(len(catalog.ParentCategories))]},
 				TargetNeighbourhoodIDs: targetNbs,
 				MaxDistanceKm:          int32Ptr(distances[1+rng.IntN(2)]),
 			}
@@ -234,9 +172,9 @@ func pickDistinct(rng *rand.Rand, pool []string, n int) []string {
 }
 
 // AllDemoAds returns the curated named-user Ads followed by bulkCount generated Ads.
-func AllDemoAds(bulkCount int) []DemoAd {
+func AllDemoAds(bulkCount int, catalog TaxonomyCatalog) []DemoAd {
 	named := DefaultDemoAds()
-	bulk := GenerateBulkAds(bulkCount)
+	bulk := GenerateBulkAds(bulkCount, catalog)
 	all := make([]DemoAd, 0, len(named)+len(bulk))
 	all = append(all, named...)
 	all = append(all, bulk...)

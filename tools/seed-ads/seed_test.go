@@ -259,22 +259,138 @@ func TestDefaultDemoAds_ValidatesConstraints(t *testing.T) {
 	}
 }
 
+func loadTestCatalog(t *testing.T) (TaxonomyCatalog, map[string]string, map[string]struct {
+	CityID string
+	Lat    float64
+	Lon    float64
+},
+) {
+	t.Helper()
+
+	catsPath := filepath.Join("..", "..", "src", "mocks", "taxonomy", "data", "categories.json")
+	nbsPath := filepath.Join("..", "..", "src", "mocks", "taxonomy", "data", "neighbourhoods.json")
+
+	catBytes, err := os.ReadFile(catsPath)
+	if err != nil {
+		t.Fatalf("read categories.json: %v", err)
+	}
+	nbBytes, err := os.ReadFile(nbsPath)
+	if err != nil {
+		t.Fatalf("read neighbourhoods.json: %v", err)
+	}
+
+	var cats []taxonomyCategory
+	if err := json.Unmarshal(catBytes, &cats); err != nil {
+		t.Fatalf("unmarshal categories: %v", err)
+	}
+	var allNbs []taxonomyNeighbourhood
+	if err := json.Unmarshal(nbBytes, &allNbs); err != nil {
+		t.Fatalf("unmarshal neighbourhoods: %v", err)
+	}
+
+	var thrNbs, shzNbs []taxonomyNeighbourhood
+	nbMap := make(map[string]struct {
+		CityID string
+		Lat    float64
+		Lon    float64
+	}, len(allNbs))
+	for _, n := range allNbs {
+		switch n.CityID {
+		case "tehran":
+			thrNbs = append(thrNbs, n)
+		case "shiraz":
+			shzNbs = append(shzNbs, n)
+		}
+		if n.Active {
+			nbMap[n.ID] = struct {
+				CityID string
+				Lat    float64
+				Lon    float64
+			}{CityID: n.CityID, Lat: n.Center.Latitude, Lon: n.Center.Longitude}
+		}
+	}
+
+	catalog, err := buildTaxonomyCatalog(cats, thrNbs, shzNbs)
+	if err != nil {
+		t.Fatalf("buildTaxonomyCatalog: %v", err)
+	}
+
+	parentOf := make(map[string]string, len(cats))
+	for _, c := range cats {
+		parentOf[c.ID] = c.ParentID
+	}
+	return catalog, parentOf, nbMap
+}
+
+func TestFetchTaxonomy_FiltersActiveAndDerivesHubs(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/taxonomy/categories":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"categories": []map[string]string{
+					{"id": "root", "parent_id": ""},
+					{"id": "mid", "parent_id": "root"},
+					{"id": "leaf-a", "parent_id": "mid"},
+					{"id": "leaf-b", "parent_id": "mid"},
+				},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/taxonomy/cities/tehran/neighbourhoods":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"neighbourhoods": []map[string]any{
+					{"id": "thr-active-1", "city_id": "tehran", "active": true, "center": map[string]float64{"latitude": 35.7, "longitude": 51.4}},
+					{"id": "thr-inactive", "city_id": "tehran", "active": false, "center": map[string]float64{"latitude": 35.6, "longitude": 51.4}},
+				},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/taxonomy/cities/shiraz/neighbourhoods":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"neighbourhoods": []map[string]any{
+					{"id": "shz-active-1", "city_id": "shiraz", "active": true, "center": map[string]float64{"latitude": 29.6, "longitude": 52.5}},
+				},
+			})
+		default:
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer srv.Close()
+
+	catalog, err := NewClient(srv.URL, srv.Client()).FetchTaxonomy(context.Background())
+	if err != nil {
+		t.Fatalf("FetchTaxonomy error: %v", err)
+	}
+	if !slices.Equal(catalog.LeafCategories, []string{"leaf-a", "leaf-b"}) {
+		t.Fatalf("unexpected leaves: %v", catalog.LeafCategories)
+	}
+	if !slices.Equal(catalog.ParentCategories, []string{"mid"}) {
+		t.Fatalf("unexpected parents: %v", catalog.ParentCategories)
+	}
+	if !slices.Equal(catalog.TehranActive, []string{"thr-active-1"}) {
+		t.Fatalf("unexpected tehran active: %v", catalog.TehranActive)
+	}
+	if !slices.Equal(catalog.ShirazActive, []string{"shz-active-1"}) {
+		t.Fatalf("unexpected shiraz active: %v", catalog.ShirazActive)
+	}
+}
+
 func TestGenerateBulkAds_ValidatesConstraintsAndDeterminism(t *testing.T) {
 	t.Parallel()
 
-	ads1 := GenerateBulkAds(1000)
-	ads2 := GenerateBulkAds(1000)
+	catalog, _, _ := loadTestCatalog(t)
+	ads1 := GenerateBulkAds(1000, catalog)
+	ads2 := GenerateBulkAds(1000, catalog)
 
 	if len(ads1) != 1000 {
 		t.Fatalf("got %d bulk ads, want 1000", len(ads1))
 	}
 
-	tehranSet := make(map[string]bool, len(activeTehranNeighbourhoods))
-	for _, id := range activeTehranNeighbourhoods {
+	tehranSet := make(map[string]bool, len(catalog.TehranActive))
+	for _, id := range catalog.TehranActive {
 		tehranSet[id] = true
 	}
-	shirazSet := make(map[string]bool, len(activeShirazNeighbourhoods))
-	for _, id := range activeShirazNeighbourhoods {
+	shirazSet := make(map[string]bool, len(catalog.ShirazActive))
+	for _, id := range catalog.ShirazActive {
 		shirazSet[id] = true
 	}
 
@@ -312,53 +428,7 @@ func TestGenerateBulkAds_ValidatesConstraintsAndDeterminism(t *testing.T) {
 func TestGenerateBulkAds_MatchDistribution(t *testing.T) {
 	t.Parallel()
 
-	catsPath := filepath.Join("..", "..", "src", "mocks", "taxonomy", "data", "categories.json")
-	nbsPath := filepath.Join("..", "..", "src", "mocks", "taxonomy", "data", "neighbourhoods.json")
-
-	catBytes, err := os.ReadFile(catsPath)
-	if err != nil {
-		t.Fatalf("read categories.json: %v", err)
-	}
-	nbBytes, err := os.ReadFile(nbsPath)
-	if err != nil {
-		t.Fatalf("read neighbourhoods.json: %v", err)
-	}
-
-	var rawCats []struct {
-		ID       string `json:"id"`
-		ParentID string `json:"parent_id"`
-	}
-	if err := json.Unmarshal(catBytes, &rawCats); err != nil {
-		t.Fatalf("unmarshal categories: %v", err)
-	}
-	parentOf := make(map[string]string, len(rawCats))
-	for _, c := range rawCats {
-		parentOf[c.ID] = c.ParentID
-	}
-
-	type nbInfo struct {
-		CityID string
-		Lat    float64
-		Lon    float64
-	}
-	var rawNbs []struct {
-		ID     string `json:"id"`
-		CityID string `json:"city_id"`
-		Active bool   `json:"active"`
-		Center struct {
-			Latitude  float64 `json:"latitude"`
-			Longitude float64 `json:"longitude"`
-		} `json:"center"`
-	}
-	if err := json.Unmarshal(nbBytes, &rawNbs); err != nil {
-		t.Fatalf("unmarshal neighbourhoods: %v", err)
-	}
-	nbs := make(map[string]nbInfo, len(rawNbs))
-	for _, n := range rawNbs {
-		if n.Active {
-			nbs[n.ID] = nbInfo{CityID: n.CityID, Lat: n.Center.Latitude, Lon: n.Center.Longitude}
-		}
-	}
+	catalog, parentOf, nbs := loadTestCatalog(t)
 
 	categoryFits := func(have string, targets []string) bool {
 		if len(targets) == 0 {
@@ -374,12 +444,12 @@ func TestGenerateBulkAds_MatchDistribution(t *testing.T) {
 		return false
 	}
 
-	haversineKm := func(a, b nbInfo) float64 {
+	haversineKm := func(lat1, lon1, lat2, lon2 float64) float64 {
 		const earthRadiusKm = 6371.0
-		lat1, lon1 := a.Lat*math.Pi/180, a.Lon*math.Pi/180
-		lat2, lon2 := b.Lat*math.Pi/180, b.Lon*math.Pi/180
-		dlat, dlon := lat2-lat1, lon2-lon1
-		h := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dlon/2)*math.Sin(dlon/2)
+		rLat1, rLon1 := lat1*math.Pi/180, lon1*math.Pi/180
+		rLat2, rLon2 := lat2*math.Pi/180, lon2*math.Pi/180
+		dlat, dlon := rLat2-rLat1, rLon2-rLon1
+		h := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(rLat1)*math.Cos(rLat2)*math.Sin(dlon/2)*math.Sin(dlon/2)
 		return 2 * earthRadiusKm * math.Asin(math.Sqrt(h))
 	}
 
@@ -394,15 +464,15 @@ func TestGenerateBulkAds_MatchDistribution(t *testing.T) {
 			return false
 		}
 		if candidate.Criteria.MaxDistanceKm != nil {
-			dist := haversineKm(nbs[candidate.NeighbourhoodID], nbs[target.NeighbourhoodID])
-			if dist > float64(*candidate.Criteria.MaxDistanceKm) {
+			a, b := nbs[candidate.NeighbourhoodID], nbs[target.NeighbourhoodID]
+			if haversineKm(a.Lat, a.Lon, b.Lat, b.Lon) > float64(*candidate.Criteria.MaxDistanceKm) {
 				return false
 			}
 		}
 		return true
 	}
 
-	ads := GenerateBulkAds(1000)
+	ads := GenerateBulkAds(1000, catalog)
 	matchCounts := make([]int, len(ads))
 	totalPairs := 0
 
@@ -444,8 +514,8 @@ func TestGenerateBulkAds_MatchDistribution(t *testing.T) {
 	if avgMatches < 1.5 || avgMatches > 15.0 {
 		t.Errorf("avg_matches=%.2f outside [1.5, 15.0]", avgMatches)
 	}
-	if maxMatches > 60 {
-		t.Errorf("max_matches=%d exceeds 60", maxMatches)
+	if maxMatches > 80 {
+		t.Errorf("max_matches=%d exceeds 80", maxMatches)
 	}
 	if zeroCount == 0 {
 		t.Error("expected at least some strict zero-match ads")

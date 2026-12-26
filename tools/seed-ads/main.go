@@ -35,7 +35,16 @@ func run(gatewayURL string, bulkCount, workers int, timeout time.Duration, logge
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 	client := NewClient(gatewayURL, httpClient)
 
-	ads := AllDemoAds(bulkCount)
+	var catalog TaxonomyCatalog
+	if bulkCount > 0 {
+		var err error
+		catalog, err = client.FetchTaxonomy(ctx)
+		if err != nil {
+			return err
+		}
+	}
+
+	ads := AllDemoAds(bulkCount, catalog)
 	result, err := SeedWithWorkers(ctx, client, ads, workers, logger)
 	if err != nil {
 		return err
