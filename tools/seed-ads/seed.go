@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -82,6 +84,148 @@ type createAdResponse struct {
 	AdID    string `json:"ad_id"`
 	Version int32  `json:"version"`
 	State   string `json:"state"`
+}
+
+type taxonomyCategory struct {
+	ID       string `json:"id"`
+	ParentID string `json:"parent_id"`
+}
+
+type listCategoriesResponse struct {
+	Categories []taxonomyCategory `json:"categories"`
+}
+
+type taxonomyNeighbourhood struct {
+	ID     string `json:"id"`
+	CityID string `json:"city_id"`
+	Active bool   `json:"active"`
+	Center struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+	} `json:"center"`
+}
+
+type listNeighbourhoodsResponse struct {
+	Neighbourhoods []taxonomyNeighbourhood `json:"neighbourhoods"`
+}
+
+// TaxonomyCatalog holds active neighbourhoods and categories fetched from TaxonomyService.
+type TaxonomyCatalog struct {
+	LeafCategories   []string
+	ParentCategories []string
+	TehranActive     []string
+	ShirazActive     []string
+	TehranHub        []string
+	ShirazHub        []string
+}
+
+// FetchTaxonomy loads categories and active Tehran/Shiraz neighbourhoods from the gateway.
+func (c *Client) FetchTaxonomy(ctx context.Context) (TaxonomyCatalog, error) {
+	var catResp listCategoriesResponse
+	if err := c.doJSON(ctx, http.MethodGet, "/v1/taxonomy/categories", "", nil, &catResp); err != nil {
+		return TaxonomyCatalog{}, fmt.Errorf("fetch categories: %w", err)
+	}
+
+	var thrResp listNeighbourhoodsResponse
+	if err := c.doJSON(ctx, http.MethodGet, "/v1/taxonomy/cities/tehran/neighbourhoods", "", nil, &thrResp); err != nil {
+		return TaxonomyCatalog{}, fmt.Errorf("fetch tehran neighbourhoods: %w", err)
+	}
+
+	var shzResp listNeighbourhoodsResponse
+	if err := c.doJSON(ctx, http.MethodGet, "/v1/taxonomy/cities/shiraz/neighbourhoods", "", nil, &shzResp); err != nil {
+		return TaxonomyCatalog{}, fmt.Errorf("fetch shiraz neighbourhoods: %w", err)
+	}
+
+	return buildTaxonomyCatalog(catResp.Categories, thrResp.Neighbourhoods, shzResp.Neighbourhoods)
+}
+
+func buildTaxonomyCatalog(
+	cats []taxonomyCategory,
+	tehranNbs []taxonomyNeighbourhood,
+	shirazNbs []taxonomyNeighbourhood,
+) (TaxonomyCatalog, error) {
+	hasChild := make(map[string]bool, len(cats))
+	for _, cat := range cats {
+		if cat.ParentID != "" {
+			hasChild[cat.ParentID] = true
+		}
+	}
+
+	var leaves, parents []string
+	for _, cat := range cats {
+		if !hasChild[cat.ID] {
+			leaves = append(leaves, cat.ID)
+		} else if cat.ParentID != "" {
+			// Mid-level parent categories (avoid overly broad root categories).
+			parents = append(parents, cat.ID)
+		}
+	}
+	slices.Sort(leaves)
+	slices.Sort(parents)
+
+	thrActive, thrHub := extractCityPools(tehranNbs, 7)
+	shzActive, shzHub := extractCityPools(shirazNbs, 6)
+
+	if len(leaves) == 0 || len(thrActive) == 0 || len(shzActive) == 0 {
+		return TaxonomyCatalog{}, fmt.Errorf("incomplete taxonomy catalog (leaves=%d, tehran=%d, shiraz=%d)",
+			len(leaves), len(thrActive), len(shzActive))
+	}
+
+	return TaxonomyCatalog{
+		LeafCategories:   leaves,
+		ParentCategories: parents,
+		TehranActive:     thrActive,
+		ShirazActive:     shzActive,
+		TehranHub:        thrHub,
+		ShirazHub:        shzHub,
+	}, nil
+}
+
+func extractCityPools(nbs []taxonomyNeighbourhood, hubSize int) (activeIDs, hubIDs []string) {
+	var active []taxonomyNeighbourhood
+	var sumLat, sumLon float64
+	for _, n := range nbs {
+		if !n.Active {
+			continue
+		}
+		active = append(active, n)
+		activeIDs = append(activeIDs, n.ID)
+		sumLat += n.Center.Latitude
+		sumLon += n.Center.Longitude
+	}
+	if len(active) == 0 {
+		return nil, nil
+	}
+	slices.Sort(activeIDs)
+
+	centerLat := sumLat / float64(len(active))
+	centerLon := sumLon / float64(len(active))
+	slices.SortFunc(active, func(a, b taxonomyNeighbourhood) int {
+		da := approxDistSq(a.Center.Latitude, a.Center.Longitude, centerLat, centerLon)
+		db := approxDistSq(b.Center.Latitude, b.Center.Longitude, centerLat, centerLon)
+		if da < db {
+			return -1
+		}
+		if da > db {
+			return 1
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+
+	limit := min(hubSize, len(active))
+	hubIDs = make([]string, limit)
+	for i := range limit {
+		hubIDs[i] = active[i].ID
+	}
+	slices.Sort(hubIDs)
+	return activeIDs, hubIDs
+}
+
+func approxDistSq(lat1, lon1, lat2, lon2 float64) float64 {
+	cosLat := math.Cos((lat1 + lat2) * 0.5 * math.Pi / 180)
+	dLat := lat1 - lat2
+	dLon := (lon1 - lon2) * cosLat
+	return dLat*dLat + dLon*dLon
 }
 
 // Login authenticates a seeded user via POST /v1/auth/login and returns the JWT.
