@@ -49,6 +49,7 @@ The gateway is the only public entry point. On a laptop it listens on `http://lo
 | `make generate` | Generates the Go code from the Protobuf contracts in `api/` into `gen/go`; it is not committed. `lint` and `test` run it first, and it needs network access to buf.build. |
 | `make gen-users` | Regenerates the auth mock's user file (`src/mocks/auth/data/users.json`) from `tools/seed-users`; the file is committed. |
 | `make gen-users-check` | Verifies the committed user file matches the generator. `make lint` runs it. |
+| `make seed` | Logs in through the auth mock and seeds demo Ads (12 named-user + 1000 bulk Ads) through the Envoy gateway (`tools/seed-ads`); idempotent. |
 | `make gateway` | Rebuilds the Envoy gateway image after a proto or gateway config change. |
 | `make dev-keys` | Creates the RS256 dev key pair and JWKS in `.dev-keys/` when missing; safe to re-run. |
 | `make up` | Creates the dev keys first, then starts Postgres, Kafka, the auth mock and the Envoy gateway with Docker Compose and creates the Kafka topics. The edge is at `http://localhost:8080`. `make down` stops them and keeps the data; `make reset` stops them and deletes the data. |
