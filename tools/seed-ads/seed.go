@@ -1,0 +1,291 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+)
+
+// Criteria represents the "I want" side of a demo Ad.
+type Criteria struct {
+	TargetCategoryIDs      []string `json:"target_category_ids,omitempty"`
+	TargetNeighbourhoodIDs []string `json:"target_neighbourhood_ids,omitempty"`
+	MaxDistanceKm          *int32   `json:"max_distance_km,omitempty"`
+}
+
+// DemoAd describes a single Ad to be seeded for a named user.
+type DemoAd struct {
+	Username        string
+	CategoryID      string
+	NeighbourhoodID string
+	Description     string
+	PhotoURLs       []string
+	Criteria        *Criteria
+}
+
+// Result summarizes how many Ads were created or skipped during seeding.
+type Result struct {
+	Created int
+	Skipped int
+}
+
+// Client talks to the Auth and Ad endpoints exposed by the Envoy gateway.
+type Client struct {
+	baseURL    string
+	httpClient *http.Client
+}
+
+// NewClient creates a Client targeting baseURL (for example http://localhost:8080).
+func NewClient(baseURL string, httpClient *http.Client) *Client {
+	return &Client{
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		httpClient: httpClient,
+	}
+}
+
+type loginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type loginResponse struct {
+	AccessToken string `json:"access_token"`
+}
+
+type adSummary struct {
+	ID              string `json:"id"`
+	CategoryID      string `json:"category_id"`
+	NeighbourhoodID string `json:"neighbourhood_id"`
+	Description     string `json:"description"`
+}
+
+type listMyAdsResponse struct {
+	Ads []adSummary `json:"ads"`
+}
+
+type createAdRequest struct {
+	CategoryID      string    `json:"category_id"`
+	NeighbourhoodID string    `json:"neighbourhood_id"`
+	Description     string    `json:"description,omitempty"`
+	PhotoURLs       []string  `json:"photo_urls,omitempty"`
+	Criteria        *Criteria `json:"criteria,omitempty"`
+}
+
+type createAdResponse struct {
+	AdID    string `json:"ad_id"`
+	Version int32  `json:"version"`
+	State   string `json:"state"`
+}
+
+// Login authenticates a seeded user via POST /v1/auth/login and returns the JWT.
+func (c *Client) Login(ctx context.Context, username string) (string, error) {
+	var resp loginResponse
+	err := c.doJSON(ctx, http.MethodPost, "/v1/auth/login", "", loginRequest{
+		Username: username,
+		Password: "dev",
+	}, &resp)
+	if err != nil {
+		return "", fmt.Errorf("login %q: %w", username, err)
+	}
+	if resp.AccessToken == "" {
+		return "", fmt.Errorf("login %q: empty access_token", username)
+	}
+	return resp.AccessToken, nil
+}
+
+// ListMyAds fetches all Ads owned by the authenticated user.
+func (c *Client) ListMyAds(ctx context.Context, token string) ([]adSummary, error) {
+	var resp listMyAdsResponse
+	if err := c.doJSON(ctx, http.MethodGet, "/v1/ads/mine", token, nil, &resp); err != nil {
+		return nil, fmt.Errorf("list my ads: %w", err)
+	}
+	return resp.Ads, nil
+}
+
+// CreateAd creates and publishes an Ad via POST /v1/ads.
+func (c *Client) CreateAd(ctx context.Context, token string, ad DemoAd) (createAdResponse, error) {
+	var resp createAdResponse
+	err := c.doJSON(ctx, http.MethodPost, "/v1/ads", token, createAdRequest{
+		CategoryID:      ad.CategoryID,
+		NeighbourhoodID: ad.NeighbourhoodID,
+		Description:     ad.Description,
+		PhotoURLs:       ad.PhotoURLs,
+		Criteria:        ad.Criteria,
+	}, &resp)
+	if err != nil {
+		return createAdResponse{}, fmt.Errorf("create ad (%s/%s): %w", ad.CategoryID, ad.NeighbourhoodID, err)
+	}
+	return resp, nil
+}
+
+func (c *Client) doJSON(ctx context.Context, method, path, token string, reqBody, respBody any) error {
+	var bodyReader io.Reader
+	if reqBody != nil {
+		payload, err := json.Marshal(reqBody)
+		if err != nil {
+			return fmt.Errorf("marshal request: %w", err)
+		}
+		bodyReader = bytes.NewReader(payload)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
+	if err != nil {
+		return fmt.Errorf("build request: %w", err)
+	}
+	if reqBody != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("http %s %s: %w", method, path, err)
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("read response: %w", err)
+	}
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("%s %s returned %d: %s", method, path, resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	if respBody != nil && len(raw) > 0 {
+		if err := json.Unmarshal(raw, respBody); err != nil {
+			return fmt.Errorf("decode response: %w", err)
+		}
+	}
+	return nil
+}
+
+type adKey struct {
+	categoryID      string
+	neighbourhoodID string
+	description     string
+}
+
+// Seed logs in as each user sequentially and creates any demo Ads that do not already exist.
+func Seed(ctx context.Context, client *Client, ads []DemoAd, logger *slog.Logger) (Result, error) {
+	return SeedWithWorkers(ctx, client, ads, 1, logger)
+}
+
+// SeedWithWorkers logs in as each user using up to workers concurrent goroutines
+// and creates any demo Ads that do not already exist.
+func SeedWithWorkers(ctx context.Context, client *Client, ads []DemoAd, workers int, logger *slog.Logger) (Result, error) {
+	if workers <= 0 {
+		workers = 1
+	}
+
+	var users []string
+	byUser := make(map[string][]DemoAd)
+	for _, ad := range ads {
+		if _, seen := byUser[ad.Username]; !seen {
+			users = append(users, ad.Username)
+		}
+		byUser[ad.Username] = append(byUser[ad.Username], ad)
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	jobs := make(chan string, len(users))
+	for _, u := range users {
+		jobs <- u
+	}
+	close(jobs)
+
+	var createdTotal atomic.Int64
+	var skippedTotal atomic.Int64
+	var firstErr error
+	var errOnce sync.Once
+
+	var wg sync.WaitGroup
+	for range min(workers, max(1, len(users))) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for username := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				c, s, err := seedUser(ctx, client, username, byUser[username], logger)
+				if err != nil {
+					errOnce.Do(func() {
+						firstErr = err
+						cancel()
+					})
+					return
+				}
+				createdTotal.Add(int64(c))
+				skippedTotal.Add(int64(s))
+			}
+		}()
+	}
+	wg.Wait()
+
+	return Result{
+		Created: int(createdTotal.Load()),
+		Skipped: int(skippedTotal.Load()),
+	}, firstErr
+}
+
+func seedUser(ctx context.Context, client *Client, username string, ads []DemoAd, logger *slog.Logger) (int, int, error) {
+	token, err := client.Login(ctx, username)
+	if err != nil {
+		return 0, 0, err
+	}
+
+	existing, err := client.ListMyAds(ctx, token)
+	if err != nil {
+		return 0, 0, fmt.Errorf("user %q: %w", username, err)
+	}
+	seen := make(map[adKey]bool, len(existing))
+	for _, item := range existing {
+		seen[adKey{
+			categoryID:      item.CategoryID,
+			neighbourhoodID: item.NeighbourhoodID,
+			description:     item.Description,
+		}] = true
+	}
+
+	var createdCount, skippedCount int
+	for _, ad := range ads {
+		key := adKey{
+			categoryID:      ad.CategoryID,
+			neighbourhoodID: ad.NeighbourhoodID,
+			description:     ad.Description,
+		}
+		if seen[key] {
+			skippedCount++
+			continue
+		}
+
+		created, err := client.CreateAd(ctx, token, ad)
+		if err != nil {
+			return createdCount, skippedCount, fmt.Errorf("user %q: %w", username, err)
+		}
+		seen[key] = true
+		createdCount++
+		if logger != nil && !strings.HasPrefix(username, "u") {
+			logger.InfoContext(ctx, "created named-user ad",
+				slog.String("user", username),
+				slog.String("ad_id", created.AdID),
+				slog.String("category", ad.CategoryID),
+				slog.String("neighbourhood", ad.NeighbourhoodID),
+			)
+		}
+	}
+
+	return createdCount, skippedCount, nil
+}
