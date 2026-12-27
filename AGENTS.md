@@ -30,7 +30,8 @@ here, never restate these rules. The document map is [docs/README.md](docs/READM
    before writing code. Ask once, with a concrete proposal.
 4. Write the tests first (see `docs/testing/README.md` and the context's test matrix), then the
    implementation. Tests and implementation land in the same commit.
-5. Update the documents the change affects (routing table, right column).
+5. Update the documents the change affects (routing table, right column) following
+   [doc-conventions.md](docs/process/doc-conventions.md).
 6. `make lint` and `make test` pass for the touched modules (`make generate` after a proto edit).
    Open the PR with: what changed, which docs were touched, assumptions made, and open questions.
 
@@ -47,7 +48,7 @@ here, never restate these rules. The document map is [docs/README.md](docs/READM
 | `api` | [api-conventions.md](docs/guidelines/api-conventions.md), `buf.yaml` | `api/`, `api-conventions.md`; rerun `make generate` and `make gateway` |
 | `platform`, `deploy` | [architecture-overview.md](docs/architecture/architecture-overview.md), `guidelines/deployment.md` | overview, the decisions log if a decision is made |
 | `seed`, `mock` | [service-conventions.md](docs/guidelines/service-conventions.md), `docs/testing/README.md` | the mock's README, `service-conventions.md` for ports/ids |
-| `docs` | [docs/README.md](docs/README.md) | the affected document only |
+| `docs` | [docs/README.md](docs/README.md), [doc-conventions.md](docs/process/doc-conventions.md) | the affected document only |
 
 A new decision that is expensive to reverse is an ADR; a cheap one is a guideline edit; an
 unresolved one is an `open-items.md` row. The gate is the rule of thumb in
