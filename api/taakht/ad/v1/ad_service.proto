@@ -168,7 +168,7 @@ message CreateAdRequest {
   string neighbourhood_id = 2;
   // Optional detailed description. Max 2000 characters.
   string description = 3;
-  // Optional photo references (e.g. Divar CDN image URL or asset key). Max 10 items, each max 2048 characters.
+  // Optional photo references (e.g. CDN image URL or asset key). Max 10 items, each max 2048 characters.
   repeated string photo_urls = 4;
   // Optional "I want" criteria. Empty means any item.
   Criteria criteria = 5;

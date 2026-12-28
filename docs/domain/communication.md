@@ -23,7 +23,7 @@ Key responsibilities:
 | **Message** | Entity (inside `Chat`) | An immutable text message sent by one participant to the other inside a `Chat`, ordered by a per-chat sequence number. |
 | **Notification** | Aggregate Root | A persisted user-facing alert produced from an upstream domain event (or grouped match batch), with a `ReadState` (`Unread` / `Read`) and delivery record. |
 | **MatchBatch** | Internal Aggregation Policy | A per-`(recipient_user_id, own_ad_id)` batching and cooldown state machine persisted in PostgreSQL that groups `MatchFound` bursts into a single notification. |
-| **`NotificationProvider`** | External Provider Interface | The outbound delivery adapter (mocked in Phase 1 under `src/mocks/notification`) representing Divar's messaging/push channel. |
+| **`NotificationProvider`** | External Provider Interface | The outbound delivery adapter (mocked in Phase 1 under `src/mocks/notification`) representing the host platform's messaging/push channel. |
 
 ---
 

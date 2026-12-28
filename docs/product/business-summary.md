@@ -1,4 +1,4 @@
-# Business Summary: Taakht Feature (Divar)
+# Business Summary: Taakht Feature
 
 > This document captures the current product and business case for Phase 1: the problem, business logic, key risks, and deliberately accepted limitations. Unresolved questions are tracked in [open-items.md](../open-items.md).
 
@@ -7,23 +7,23 @@ In the current economic situation, users hold a volume of small, little-used ass
 
 ## 2. Why this is worth examining, and why not a first-tier priority
 - A defensible angle: activating idle inventory and increasing engagement, not large direct revenue.
-- Divar's main revenue comes from heavy verticals (real estate, cars, jobs). This feature works at the opposite end of the spectrum (low value, low frequency), so it does not compete for resources with the main priorities and should not.
-- An honest framing: this is a **calculated bet for a Growth/Experiments team**, not a claim about "the future of Divar". Stating it this way is more credible than an unrealistic claim.
+- The host platform's main revenue comes from heavy verticals (real estate, cars, jobs). This feature works at the opposite end of the spectrum (low value, low frequency), so it does not compete for resources with the main priorities and should not.
+- An honest framing: this is a **calculated bet for a Growth/Experiments team**, not a claim about "the future of the platform". Stating it this way is more credible than an unrealistic claim.
 - A realistic MVP resource estimate (not a one-person demo): a team of 4 to 6 (PM, 1 to 2 backend, frontend/mobile, part of data, legal/partnerships) for 3 to 6 months to a pilot. The bottleneck is usually legal and contract negotiation, not coding.
-- What already exists in the real Divar (a description of market reality for a real team, not a decision about the demo project's scope): basic identity verification, ad creation, geographic search, abuse reports. What is truly new: the matching engine, the reputation system, and locker handover. (Holding users' money, escrow, is deliberately outside the scope; sections 3 and 5.) Whether Divar's existing general chat is enough or a deal-specific chat is needed is itself an open product question ([open-items.md](../open-items.md)).
+- What already exists in the host classifieds platform (a description of market reality for a real team, not a decision about the demo project's scope): basic identity verification, ad creation, geographic search, abuse reports. What is truly new: the matching engine, the reputation system, and locker handover. (Holding users' money, escrow, is deliberately outside the scope; sections 3 and 5.) Whether the host platform's existing general chat is enough or a deal-specific chat is needed is itself an open product question ([open-items.md](../open-items.md)).
 - Return: because of the deliberate restriction to low-value goods, the ceiling on direct revenue is low; the main defence must rest on secondary metrics (engagement, inventory activation), not on a revenue figure.
 
-> **Note:** This section is about the scenario of a real team at Divar. The demo project's technical scope (what is mocked and what is built for real) is documented separately in [architecture-overview.md](../architecture/architecture-overview.md) and does not depend on "what exists in the real Divar".
+> **Note:** This section is about the scenario of a real team on a classifieds platform. The demo project's technical scope (what is mocked and what is built for real) is documented separately in [architecture-overview.md](../architecture/architecture-overview.md) and does not depend on "what exists in the host platform".
 
 ## 3. Revenue model
 - **Not** an assumed fixed ad fee (which does not hold for these categories, since they are generally listed for free).
-- **Yes** to Divar's proven pattern: paid matching priority (Priority Matching Tier).
+- **Yes** to the host platform's proven pattern: paid matching priority (Priority Matching Tier).
 - **No money passes through the platform** (decision 1405/07/11): no escrow, no blocked funds, no wallet. The price difference (if any) is settled directly between the two parties, so there is **no transaction commission or deposit fee** either; matching priority is the only revenue source.
 - Risk of cannibalising Nardeban (ladder) and urgent-ad products: negligible, because these categories are not consumers of Nardeban at all (regardless of item price).
 
 ## 4. Identified risks and the approach to containing them (not a full solution)
 
-### Category A: existing Divar risks that this feature makes bigger
+### Category A: existing platform risks that this feature makes bigger
 | Risk | Minimal response |
 |---|---|
 | Stolen goods, mismatch in item condition | The existing abuse-report mechanism; checking after receipt is the parties' own responsibility. Category-specific condition claim checklists are deferred beyond Phase 1 ([parked-ideas.md](parked-ideas.md#category-specific-condition-claim-checklists)) |
@@ -45,7 +45,7 @@ In the current economic situation, users hold a volume of small, little-used ass
 - **Existing informal competitors (Telegram/Instagram groups, similar global apps):** not examined; it is on the work-in-progress list.
 
 ## 6. Work in progress
-- Research on informal swap competitors, so that the argument "why Divar wins" rests on network effects (not only size).
+- Research on informal swap competitors, so that the argument "why the host platform wins" rests on network effects (not only size).
 
 ## Where to go next
 - [business-decisions-log.md](business-decisions-log.md) — why key business decisions were made or revised.

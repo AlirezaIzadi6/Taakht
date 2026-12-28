@@ -17,7 +17,7 @@ Key responsibilities:
 Boundaries (what Reputation does **not** own):
 - **User identity, login, or sessions:** Owned by Auth (`AuthProvider`). Reputation uses no `UserProvisioned` event.
 - **Swap execution or payment deadlines:** Owned by Deal (Swap). Reputation only reacts asynchronously to `SwapCompleted` and `PaymentTimedOut`.
-- **External report forwarding:** Forwarding reports to Divar's abuse-report system sits behind an internal `ReportProvider` outbound port; there is no separate external report mock service.
+- **External report forwarding:** Forwarding reports to the host platform's abuse-report system sits behind an internal `ReportProvider` outbound port; there is no separate external report mock service.
 
 ---
 
@@ -189,7 +189,7 @@ All projections live in Reputation's database and are rebuildable from scratch b
 When an authenticated user invokes `ReportAbuse`:
 1. Validate invariants 7–9 (trimmed non-self target, valid reason/description, valid `ReportTarget`).
 2. Enforce invariant 10: check `(caller, idempotency_key)` first (returning the existing report on matching retry, or rejecting with `INVALID_ARGUMENT` on parameter mismatch) and duplicate specific-reference guards (`(caller, target_user_id, target_kind, target_reference_id)`, rejecting with `ALREADY_EXISTS`).
-3. Rehydrate `target_user_id`'s `UserReputation` stream, append `AbuseReportRecorded` at the expected version (with `reporter_user_id` as the counterparty attribute), update `abuse_reports` and `user_reputations`, and enqueue `AbuseReported` in the outbox within the same transaction. *(Forwarding to Divar's external abuse-report system via `ReportProvider` is a no-op/stub behind the internal outbound port in Phase 1.)*
+3. Rehydrate `target_user_id`'s `UserReputation` stream, append `AbuseReportRecorded` at the expected version (with `reporter_user_id` as the counterparty attribute), update `abuse_reports` and `user_reputations`, and enqueue `AbuseReported` in the outbox within the same transaction. *(Forwarding to the host platform's external abuse-report system via `ReportProvider` is a no-op/stub behind the internal outbound port in Phase 1.)*
 
 ---
 
@@ -232,4 +232,4 @@ Reputation publishes domain events to the `reputation.events` topic, partitioned
   - **Admin Moderation, Objections, Waivers, & User Suspension:** `ConfirmReport`, `RejectReport`, `FileObjection`, `UpholdObjection`, `DismissObjection`, `WaivePenalty`, `SuspendUser`, and `ReinstateUser`.
   - **Two-Way User Blocking (`BlockUser` / `UnblockUser`):** `blocked_pairs` projection and `UserBlocked` / `UserUnblocked` integration across Deal, Matching, and Communication.
   - **Anti-Collusion Pair Cap & List Pagination:** Pair-frequency limits over the indexed event-store columns and cursor pagination on `ListMyReports` / `ListMyPenalties`.
-  - **Real `ReportProvider` Wiring:** Forwarding abuse reports to Divar's external abuse-report system behind the internal `ReportProvider` outbound port.
+  - **Real `ReportProvider` Wiring:** Forwarding abuse reports to the host platform's external abuse-report system behind the internal `ReportProvider` outbound port.

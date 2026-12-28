@@ -1,4 +1,4 @@
-# Architecture Decisions: Taakht Project (Divar)
+# Architecture Decisions: Taakht Project
 
 > This file is the raw, chronological log of decision-making (a rough draft). For the refined version and the current state, see `architecture-overview.md`.
 > **Terminology note (1405/07/02):** "Barter Intent" → **Ad**; "Match Request" / "Negotiation Thread" → **Negotiation** (opened by `SwapRequested`) and **Proposal** (versions of the details); "Trade" → **Swap**. Older sections of this log keep the old names to preserve history; see the shared-language table in `architecture-overview.md`.
@@ -17,12 +17,12 @@ Three services + shared infrastructure:
 - **Trade Orchestration:** full owner of the deal lifecycle, exclusive lock, escrow, checklist, **and from now on: scoped chat + negotiation threads**.
 - **Delivery & Notification:** a stateless adapter layer for courier/locker/notification.
 - Ephemeral storage (locks, cache) and durable storage (Trade Orchestration's source of truth): technology TBD. Gateway: client entry. Sync between services: event-based (broker TBD).
-- **General principle:** the public Ad / user / photo belong to Divar; they are only referenced, not rebuilt.
+- **General principle:** the public Ad / user / photo belong to the host platform; they are only referenced, not rebuilt.
 
 *(Note: the three-service map above was later broken into Matching / Negotiation / Settlement / Communication / Delivery & Notification; see below. The current and final version is always in `architecture-overview.md`.)*
 
 ## Chat
-- Real architecture (in Divar): use Divar's existing chat; only a reference/thread is opened.
+- Real architecture (on the host platform): use the host platform's existing chat; only a reference/thread is opened.
 - For the demo: a minimal, scoped chat (only between the two parties of one negotiation thread) built on the same real-time channel (technology TBD) that was needed for timers/deal state. Owner: Trade Orchestration (later: Communication). **Obsolete (07/13):** chat is not tied to Negotiation; see item 7 below.
 
 ## Multi-candidate matching model (important decision)
@@ -32,7 +32,7 @@ Three services + shared infrastructure:
 - Full owner of the thread lifecycle and the final lock: Trade Orchestration (later: Negotiation for the thread lifecycle, Settlement for the final lock). Matching is unaware of threads and only sees the item's availability.
 
 ## Photos
-- Public Ad photos: only a reference URL to what Divar has; we build no upload.
+- Public Ad photos: only a reference URL to what the host platform has; we build no upload.
 - ~~Delivery-checklist photos: a minimal upload is needed.~~ **Corrected:** the checklist is only flags/text (no breakage, matches the description, physical test), with no photos. No upload mechanism is needed for the checklist.
 
 ## Negotiation Thread cap
@@ -43,15 +43,15 @@ Three services + shared infrastructure:
 - **Final decision (1405/07/01):** Negotiation and Settlement become two separate physical services, not one service with two bounded contexts. Reason: the consistency/scale profiles of the two had already been found asymmetric (high volume / short life / no money versus low volume / critical / strict), and by the "merge rule" below, that asymmetry alone is enough to keep them apart.
 
 ## Authentication
-- Basic level (login/session): entirely external, only consumed (Divar's JWT/token is validated at the Gateway).
-- Higher KYC / identity level (for locker/courier handover): **unknown external assumption**; it is not known whether Divar has it for all ordinary users or only for certain sections. It is mocked for the demo and documented as a known dependency/limitation.
+- Basic level (login/session): entirely external, only consumed (the host platform's JWT/token is validated at the Gateway).
+- Higher KYC / identity level (for locker/courier handover): **unknown external assumption**; it is not known whether the host platform has it for all ordinary users or only for certain sections. It is mocked for the demo and documented as a known dependency/limitation.
 
 ## Transport (locker / courier / in person). **Revision 1405/07/11:** only two methods, see below
-- Entirely new, belongs to this feature (Divar does no logistics). Owner: **Delivery & Notification** (later: Delivery/Logistics).
+- Entirely new, belongs to this feature (the host platform does no logistics). Owner: **Delivery & Notification** (later: Delivery/Logistics).
 - In person: metadata only, no external contact. Courier/locker: an adapter to an external partner's API + receiving status through a webhook + publishing an event to Settlement to advance the checklist/state.
 
 ## Reference data
-- Geographic division (city/neighbourhood) and the full category taxonomy belong to Divar and are referenced by ID only.
+- Geographic division (city/neighbourhood) and the full category taxonomy belong to the host platform and are referenced by ID only.
 - **Whitelist of categories allowed for swapping:** a new business rule specific to this feature; a small independent configuration that we own. Where it applies: when an Ad is indexed in the **Matching Service**.
 
 ## General principle for the number of services (important: a guide for later decisions)
@@ -65,8 +65,8 @@ Three services + shared infrastructure:
 - Note: the number of services naturally grows from the "initial 3" (Matching, Negotiation, Settlement, Communication, Delivery/Logistics). This was accepted consciously, because breadth has priority.
 
 ## Ad creation and the extra data specific to this feature
-- The base Ad: entirely Divar's; only events are consumed.
-- **The category whitelist must expose a small public API from Matching**, because Divar's ad-creation flow has to ask us in order to decide "show the swap toggle or not".
+- The base Ad: entirely the host platform's; only events are consumed.
+- **The category whitelist must expose a small public API from Matching**, because the host platform's ad-creation flow has to ask us in order to decide "show the swap toggle or not".
 - **Barter Intent** (item-specific attributes/dimensions + the initial self-declared condition): a new record and API, owner: **Matching**.
 - The delivery checklist: still belongs to the settlement phase, owner **Settlement**.
 
@@ -75,7 +75,7 @@ Three services + shared infrastructure:
 - Location: a small config under **Matching**, not a separate service.
 
 ## Commission and payment. **Obsolete (1405/07/11)**, see the section "No money, two delivery methods" below
-- Raw payment/card data: **never** stored/processed by this system; always through a redirect to Divar's existing PSP + receiving a webhook.
+- Raw payment/card data: **never** stored/processed by this system; always through a redirect to the host platform's existing PSP + receiving a webhook.
 - ~~Escrow orchestration and commission calculation: belongs to Settlement.~~ Removed.
 
 ## Search model: fuzzy browsing versus exact request (new idea: needs integration with Flow 1)
@@ -93,7 +93,7 @@ Three services + shared infrastructure:
 
 ## Side services: Interface + Mock (Ports & Adapters), 1405/06/27
 - Decision: all side services (Auth/JWT, ad registry, KYC, Wallet, PSP/Escrow, Delivery, abuse report) exist inside the project at least as a **mock behind an interface**; without them the demo is not doable. Replacing one later with a real implementation is only a wiring change. A full plugin system (registry/dynamic load) is **not** built.
-- This decision **obsoletes** the earlier principle "Ad / user / authentication belong to Divar and are not rebuilt" and the sections that depend on it (above), for the demo scope.
+- This decision **obsoletes** the earlier principle "Ad / user / authentication belong to the host platform and are not rebuilt" and the sections that depend on it (above), for the demo scope.
 - Depth criterion: **Core** = real/deep, **Supporting** = real/shallow, **Generic** = mock. For external dependencies: mock if impossible or carrying no engineering signal. For internal product components (such as geo search inside Matching) the question "mock or real" is meaningless; only "how deep".
 - Delivery was split in two: Orchestration (Supporting, real/shallow) and DeliveryProvider (Generic, mock).
 
@@ -101,21 +101,21 @@ Three services + shared infrastructure:
 - Browse is anonymous and not stored. To be discoverable / to send a request: at least one filter + an explicit "show me" tick. "Anything for anything" is deliberately not covered (an accepted limitation; abuse is contained by abuse reports / rate limiting).
 
 ## ⭐ Key decision: Barter Intent is independent, persistent and class-oriented (1405/06/28)
-- **Decision (model A):** our discoverable entity is an independent **Barter Intent**, not a toggle on a Divar Ad. The user is not forced to create an ad / complete a per-item checklist to be seen.
+- **Decision (model A):** our discoverable entity is an independent **Barter Intent**, not a toggle on a host-platform Ad. The user is not forced to create an ad / complete a per-item checklist to be seen.
   - **Persistent:** stored in durable storage (technology TBD) and the Matching index is rebuilt from it after a reboot; the user can leave and get a notification (through Communication) when a match appears.
-  - **Class-oriented with incomplete information:** both the "I have" and "I want" sides can be incomplete/unknown (the unknowns can outnumber the knowns) and do not necessarily match the criteria of an ordinary Divar Ad. The specific items and the checklist are fixed only at the moment of negotiation.
-  - ~~**Optional link** to a Divar Ad (through `AdRegistryProvider`); an ad is not a prerequisite.~~ **Obsolete (1405/07/02):** an Ad has no link to a Divar ad; its structure and lifecycle differ and we manage it ourselves.
+  - **Class-oriented with incomplete information:** both the "I have" and "I want" sides can be incomplete/unknown (the unknowns can outnumber the knowns) and do not necessarily match the criteria of an ordinary classifieds ad. The specific items and the checklist are fixed only at the moment of negotiation.
+  - ~~**Optional link** to a host-platform Ad (through `AdRegistryProvider`); an ad is not a prerequisite.~~ **Obsolete (1405/07/02):** an Ad has no link to a host-platform ad; its structure and lifecycle differ and we manage it ourselves.
 - **Reason model B was rejected** (forcing the user to complete their own side fully before being seen): someone with several items of the same kind would have to post an ad for each, which is unreasonable.
 - **Consequences:**
   - Replaces/redefines the earlier "Barter Intent" (item attributes before a Match Request) and corrects Flow 1 (which started from a toggle on the ad).
   - Matching now **owns** the Intents (not merely a read-only copy of Ads) and must do two-way matching with incomplete information + async matching (with each new Intent).
   - The (global) Eligibility Config also applies to the Intent.
-- Open details (lifecycle states, incomplete-match logic, fields shared with a Divar ad): `open-items.md`.
+- Open details (lifecycle states, incomplete-match logic, fields shared with a host-platform ad): `open-items.md`.
 
 ## A specific item before final approval + per-item checklist with group tick, 1405/06/28
 - **Rule:** the Intent is class-oriented, but before final approval both parties must fix the exact list of the deal's items (with title/attributes). A "several × several" deal is allowed (for example 3 books for 5 specific books), but nothing is locked without specific items.
 - **Checklist:** the checklist record is stored **per item** (because a claim of "the item did not match" is at item level); the UX allows a group tick and an individual override. The group tick is only UI convenience, not the data model. (Rejected options: one checklist for everything, which makes an item-level claim impossible; separate mandatory filling for every item, which is too much friction.)
-- Photos: per the earlier decision, the checklist has no photos; Ad photos are only a reference to Divar.
+- Photos: per the earlier decision, the checklist has no photos; Ad photos are only a reference to the host platform.
 
 ## An Intent is editable and is consumed by the deal, 1405/06/28
 - Decision: an Intent is one Intent but editable. If the user declared 5 and 3 were agreed, the Intent is edited down to 3 and the deal takes it; the remaining 2 later get a new Intent.
@@ -125,16 +125,16 @@ Three services + shared infrastructure:
 
 ## Eligibility Config is a source of options, not a rejecting gate, 1405/06/28
 - Because Intent creation and lifecycle are in our own domain, a "disallowed category" means nothing to the user: the UI shows only allowed categories/neighbourhoods. Server-side validation is kept only for API security.
-- Decision: the taxonomy is Divar's (referenced by ID, from `AdRegistryProvider`); the whitelist of categories and active pilot neighbourhoods is an independent list that we own (neither a flag on Divar's data nor a separate taxonomy). Selectable list = taxonomy ∩ whitelist.
-- Reason a separate taxonomy was rejected: it would go out of step with Divar, and an optional link from an Intent to a Divar ad needs shared IDs. Reason a flag on Divar's data was rejected: it requires a change to Divar's data.
+- Decision: the taxonomy is the host platform's (referenced by ID, from `AdRegistryProvider`); the whitelist of categories and active pilot neighbourhoods is an independent list that we own (neither a flag on the host platform's data nor a separate taxonomy). Selectable list = taxonomy ∩ whitelist.
+- Reason a separate taxonomy was rejected: it would go out of step with the host platform, and an optional link from an Intent to a host-platform ad needs shared IDs. Reason a flag on the host platform's data was rejected: it requires a change to the host platform's data.
 - A change to the Eligibility Config affects only **new** registrations; existing Intents in a category/neighbourhood that left continue to work.
-- The whitelist API previously planned for Divar's ad-creation flow (toggle display decision) becomes obsolete with the Intent model; the main consumer is now our own UI.
+- The whitelist API previously planned for the host platform's ad-creation flow (toggle display decision) becomes obsolete with the Intent model; the main consumer is now our own UI.
 
 ## Bounded Context discovery from scratch (Event Storming), 1405/07/02
 Method: Event Storming without assuming the earlier services. Decisions:
 
 **Naming**
-- The main concept is **Ad**, not Intent/Order/Indication. "Intent" feels like a mental state; "Order" suggests a firm commitment and automatic execution (with us, a match only finds a candidate); "Indication" is vague without a financial context and clashes with medical/UI concepts. "Ad" was chosen because the link to a Divar ad was removed and there is no direct homonym collision.
+- The main concept is **Ad**, not Intent/Order/Indication. "Intent" feels like a mental state; "Order" suggests a firm commitment and automatic execution (with us, a match only finds a candidate); "Indication" is vague without a financial context and clashes with medical/UI concepts. "Ad" was chosen because the link to a host-platform ad was removed and there is no direct homonym collision.
 - "Criteria" was preferred to "Search/Query" (more business-like). "Swap" for the exchange (Barter is the name of the whole domain; Exchange has a financial load).
 - "Terms / agreement document" felt legal → **Proposal**. "Agreement" is an event (`AgreementReached`), not an entity. `SwapAccepted` was dropped because it implied final approval; `ProposalOffered` was not needed either (a Proposal is created with the request itself). Each party's approval is `ProposalApproved`.
 
@@ -293,8 +293,8 @@ Source: Alireza's decision (the Ad / Negotiation / Proposal versioning discussio
 - A leg = handing over one party's item; its locker fee is with that same sender (they leave the item, the counterparty collects it). Editing the method of both legs is possible for each party (both giving and receiving matter); the eligibility check is for the leg's owner.
 - The payment deadline is one hour. The partner handles the payment method and reports status with a callback; if the deadline passes, we expire it ourselves.
 - Last-moment payment: we do not reverse the cancellation (the Ad may have been locked again). Instead: the partner's payment session is valid at most until the deadline; at expiry the status is first inquired from the partner (the callback may have been lost); a late payment after cancellation is refunded automatically.
-- **Chat is independent of Negotiation:** any user who sees any Ad can open a chat with its owner (like Divar); neither their own Ad nor a Negotiation is needed. So chat is no longer part of Negotiation and its owner is Communication; the old items "chat scoped to the Negotiation thread" are obsolete.
-- Divar's wallet is an optional adapter (`LockerFeePaymentProvider`), not the default.
+- **Chat is independent of Negotiation:** any user who sees any Ad can open a chat with its owner (like a classifieds platform); neither their own Ad nor a Negotiation is needed. So chat is no longer part of Negotiation and its owner is Communication; the old items "chat scoped to the Negotiation thread" are obsolete.
+- the host platform's wallet is an optional adapter (`LockerFeePaymentProvider`), not the default.
 - TTL: not final (under consideration). *(Fixed on 2026-11-06; see the last section.)*
 
 ## Incoming cap and automatic Hidden, 1405/07/14
@@ -307,7 +307,7 @@ Source: Alireza's decision (reconciling the ES list).
 - Locker delivery events, `NoShowReported`, `DeliveryWindowExpired` and `SwapDisputed` are not needed (obsolete). `SwapCompleted` stays but its meaning changed: **the agreement becoming final** (no cause can cancel it any more: payment of both locker legs, or immediately if there is no locker) and the Ads closing, not confirmation of item delivery. It is also a Reputation input; `AdClosed` is a reaction to it. The `Suspended` state is decided with Arman.
 - **Delivery Orchestration was merged with Settlement:** after delivery tracking and claim forwarding became obsolete, only the locker payment relay remained (session, webhook, inquiry, `CancelReservation` through `DeliveryProvider`; the one-hour timer). Settlement (Core/Full) owns it. `DeliveryProvider` remains a Generic/mock adapter.
 - **The Settlement service was renamed Swap** (07/14): there is no money and the service owns the Swap lifecycle and the locker payment relay. The old names remain in the historical sections of this log; the current documents (`architecture-overview.md`, README) use the new name.
-- **Showing identity:** whatever Divar's current behaviour is; a mock in the demo. The rule "identity only after Negotiation" (the earlier proposal in this log) is obsolete.
+- **Showing identity:** whatever the host platform's current behaviour is; a mock in the demo. The rule "identity only after Negotiation" (the earlier proposal in this log) is obsolete.
 - **Negotiation cap:** 10 per Ad, **the total of incoming and outgoing** (configurable); it replaces "cap of 5 per requester's Ad" and the separate incoming cap. When it fills, the Ad becomes `Hidden` and a system flag (`system_hold`) is put next to hide/publish to show that the system locked it.
 - **The price difference and the risk of its non-payment:** no technical action for now; the risks will be researched later. **In person / courier:** time in the Proposal is a range and optional (it can be left undefined).
 - **The open-Negotiation counter in the Ad** (Alireza's idea): the Ad raises and lowers its counter with Negotiation events (opened / ended); reaching 10 → the Ad itself becomes `Hidden` + flag `system_hold` (replacing the separate `NegotiationLimitReached` event); when the counter drops the flag is cleared and the Ad **automatically becomes `Published` again, unless the user removed the tick "show after the limit lifts"** (the tick is visible in the UI after reaching the cap; default on); manual `Publish` checks locally, with no sync call to Negotiation. The counter is implemented with a set of open Negotiation ids (idempotent under at-least-once). The cap is still applied atomically by Negotiation when a negotiation opens (the Ad's counter is an eventual copy).
@@ -339,7 +339,7 @@ Source: the phase 2 and 3 Event Storming session, the Open Items review, and fin
   - Explicit driving forces and weighting (ADR driving forces):
     - Simplicity of implementation and maintenance: low weight.
     - Performance and scalability: medium weight.
-    - Learning value and demonstrating mastery of distributed-system challenges (the criterion of Divar's engineering interviews): **high and decisive weight**.
+    - Learning value and demonstrating mastery of distributed-system challenges (the criterion of the host platform's engineering interviews): **high and decisive weight**.
   - **Flow:** the final approval button sends the `ConcludeAgreement` command to Negotiation, which fires `AgreementReached`. On receiving this event the Saga sends the `ClaimLock` command to Ad. On confirmation (`ExclusiveLockAcquired`) the Ad is locked and the other competing negotiations are cancelled by issuing `NegotiationCancelled` (reason: the item went to someone else). On rejection (`ExclusiveLockRejected`) the compensating transaction runs, the second negotiation is cancelled and the user is informed. In the front end the transient state "Finalizing agreement..." is shown.
   - *(Refined on 2026-11-06: one atomic claim over both Ads with a version check; see the last section.)*
 
@@ -367,7 +367,7 @@ Source: the phase 2 and 3 Event Storming session, the Open Items review, and fin
 
 ### 5. Closing the Communication cluster
 - The Communication service is fully downstream (Downstream / Conformist) of the core of the system (Ad and Deal) and turns their events into text templates.
-- To send notifications to the client it uses the `NotificationProvider` interface connected to Divar's public service (Open Host Service).
+- To send notifications to the client it uses the `NotificationProvider` interface connected to the host platform's public service (Open Host Service).
 - Chat: only an isolated module for the project's demo, working fully independently of negotiation. Sending a chat message does not reset the negotiation expiry timer.
 
 ### 6. The User/Auth cluster is a mock
@@ -391,7 +391,7 @@ Source: working sessions with Alireza, reviewing the step-2 output. Details are 
 - **Agreement is binding once the lock is acquired.** `AgreementReached` is tentative; `SwapCreated` follows `ExclusiveLockAcquired`. No voluntary withdrawal after `SwapCreated`; the only cancellation cause is non-payment. With no locker leg, `SwapCompleted` follows `SwapCreated` immediately as a separate event.
 - **Outage rule (not tested at the time; the Taakht MVP tested it later, see ADR 0017).** A timeout is never treated as failure; only an explicit `ExclusiveLockRejected` is. `ClaimLock` is idempotent and retried until a reply arrives. To be verified with a spike that stops the Ad service in the middle of a Saga. Deferred options: a synchronous fast path with Saga fallback, a circuit breaker on approvals, redundant Ad instances.
 - **Reputation.** Numeric 1 to 5 reviews with comments are dropped; `Review` is the question "were you satisfied?" after completion (yes/no or score, decided later; time window currently 5 days). The internal trust score stays but is not shown to users. Abuse reports work like Stack Overflow: every report goes to an admin queue; a reporter at or above the minimum score has an instant effect; a rejected report lowers the reporter's score. `SuspendUser` stays on hold.
-- **Communication.** Chat key is (pair of users, Ad), like Divar. In the demo only notifications and simple chat (send, read) are built; mute and watch are a later phase.
+- **Communication.** Chat key is (pair of users, Ad), like the host platform. In the demo only notifications and simple chat (send, read) are built; mute and watch are a later phase.
 - **Blocking (`UserBlocked`).** Owned by Reputation & Trust, because it affects Communication, Matching and Deal. It works both ways until `UserUnblocked`: no new chat messages (old ones stay visible), Ads hidden from each other and no `MatchFound`, no new negotiation requests, and open negotiations that have not reached `AgreementReached` are withdrawn by the system. A negotiation waiting for the lock and any existing Swap are not touched, so blocking cannot be used to escape a binding agreement. The blocked user is notified. Consumers keep a local copy of the blocked pairs (a small eventual-consistency window is accepted). Withdrawn negotiations do not come back on unblock.
 - **Claims checklist.** The item-condition claim checklist is part of the Ad and `AdVersion`; there is no separate `ItemConditionClaimed` event.
 - **Abuse reports and objections (2026-11-09, with Arman).** A report from a reporter at or above the minimum score has an instant effect and is not reviewed unless the target objects; a report from a reporter below the minimum waits for an admin. The penalised user can file an objection (one per penalty, no deadline for now); the penalty stays until an admin decides, and an upheld objection lowers the reporter's score. This replaces "every report goes to the admin queue".
@@ -448,7 +448,7 @@ Source: review of the ADRs after they were accepted one by one.
 - **Drafted from the repo, to confirm:** ADR 0002 (the reasons for each split and each rejected merge come from the log and the context map) and ADR 0014 (a polling relay rather than change data capture; the same outbox table for Deal's two modules and for Kafka).
 - Numbers are permanent from now on; the rule is noted in the ADR README.
 - **The Taakht MVP was folded in (2026-11-13).** The MVP (separate `Taakht-MVP` repository) had implemented and tested the outbox, the processed-events table and the lock flow, so ADR 0014 and ADR 0015 now rest on its results instead of reasoning. ADR 0004 now allows one infrastructure-only platform library per language (the MVP built exactly that), ADR 0010 keeps the narrow `x-internal-token` guard for `system:` identities,.
-- **`AdRegistryProvider` became `TaxonomyProvider`:** Taakht has no link to Divar ads, so only Divar's category taxonomy and city/neighbourhood division are read.
+- **`AdRegistryProvider` became `TaxonomyProvider`:** Taakht has no link to host-platform ads, so only the host platform's category taxonomy and city/neighbourhood division are read.
 - **PostgreSQL got its own ADR (0013)**, listing the features the design relies on (row locks and `SKIP LOCKED`, `ON CONFLICT DO NOTHING`, `clock_timestamp()`), so the cost of ever switching engines is visible. It is placed before the outbox, which uses them. Elasticsearch and Redis are still to be discussed before an ADR.
 
 ## The Ad lock and the swap Saga, 2026-11-13 (with Arman)

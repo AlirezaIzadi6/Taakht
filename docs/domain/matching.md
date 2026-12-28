@@ -118,7 +118,7 @@ Matching maintains a derived view of each Ad's visibility in the index (`NotInde
 ## 6. Matching Rules & Ranking Model
 
 ### 6.1 Category Compatibility
-Categories form a tree (Divar's taxonomy). Two categories are compatible if they are the same or one is an ancestor of the other; siblings and separate branches never match.
+Categories form a tree (from the host platform's taxonomy). Two categories are compatible if they are the same or one is an ancestor of the other; siblings and separate branches never match.
 - **Forward check:** Candidate's "I have" category must equal or be a descendant of at least one category in the target's `Criteria` (or any category when `target_category_ids` is empty).
 - **Reverse check:** Target's "I have" category must equal or be a descendant of at least one category in the candidate's `Criteria` (or any category when empty).
 

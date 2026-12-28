@@ -1,6 +1,6 @@
 # Taxonomy mock
 
-Mock implementation of the `TaxonomyProvider` for phase 1. It provides categories, cities, and neighbourhoods from static data files; there is no live connection to Divar's production services.
+Mock implementation of the `TaxonomyProvider` for phase 1. It provides categories, cities, and neighbourhoods from static data files; there is no live connection to the host platform's production services.
 
 ## Contract
 
@@ -22,7 +22,7 @@ Mock implementation of the `TaxonomyProvider` for phase 1. It provides categorie
 ### Categories
 
 The category tree lives in [`data/categories.json`](data/categories.json). It defines 30 categories across 3 levels:
-- Slugs match Divar's standard taxonomy (`home-kitchen`, `personal`, `leisure-hobbies`, `tools-materials-equipment`).
+- Slugs match a standard classifieds taxonomy (`home-kitchen`, `personal`, `leisure-hobbies`, `tools-materials-equipment`).
 - Scoped to physical, low-value items whose condition is verifiable via photos (furniture, cookware, tableware, bedding, clothing, bags, baby gear, books, stationery, fitness equipment, board games, and hand tools).
 - High-risk items (gold/jewelry, watches, vehicles, real estate, and digital goods) are deliberately excluded.
 

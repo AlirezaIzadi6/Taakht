@@ -4,7 +4,7 @@
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat&logo=dotnet)
 ![DDD](https://img.shields.io/badge/Design-DDD-success?style=flat)
 
-**A goods-swap layer for a classifieds platform (designed around Divar), built as a microservices portfolio project.**
+**A goods-swap layer for a classifieds platform, built as a microservices portfolio project.**
 
 > **Status: design complete, scaffolding in progress (Phase 1).** The domain model and bounded contexts are documented and the key decisions are recorded as ADRs in [`docs/adr/`](docs/adr/README.md); repo tooling (CI, Makefile, Docker Compose) is in place. The auth mock (a provider adapter) is the first implemented slice; the five core services have not started. Sections marked `TBD` depend on decisions that are still open. See [Status and known limitations](#status-and-known-limitations).
 
@@ -47,11 +47,11 @@ Every dependency outside the swap domain sits behind a small interface with a mo
 | Interface | Phase 1 (this project) |
 |---|---|
 | `AuthProvider` | Issues an RS256 JWT for seeded users; the password field is ignored (no password check) |
-| `TaxonomyProvider` | Divar's category taxonomy and city/neighbourhood division, from a small fixed dataset (Taakht has no link to Divar ads) |
+| `TaxonomyProvider` | Host platform's category taxonomy and city/neighbourhood division, from a small fixed dataset (Taakht has no link to external classifieds ads) |
 | `KYCProvider` | Passes for every seeded user except `ali` and `hossein` |
 | `DeliveryProvider` | Simulated locker statuses (the only delivery method integrated with a partner) |
 | `ReportProvider` | Records an abuse report (any user can be reported, not only a trade counterpart), no review workflow |
-| `NotificationProvider` | Dispatches notifications to external channels (Divar OHS) |
+| `NotificationProvider` | Dispatches notifications to external channels (host platform OHS) |
 
 There is deliberately no wallet, payment or escrow interface: money never flows through the platform.
 
@@ -59,7 +59,7 @@ Rule of thumb: mock an external dependency when it cannot realistically be built
 
 ## Key design decisions
 
-- **Persistent, class-level, versioned Ad** instead of a toggle on an existing Divar ad.
+- **Persistent, class-level, versioned Ad** instead of a toggle on an existing classifieds ad.
 - **Modular Monolith for Deal in .NET**, keeping negotiation and swap in isolated modules with an internal outbox, so there is no network hop or distributed transaction between them.
 - **An atomic, synchronous Ad lock in the Ad service, and a Saga with compensating transactions for the swap lifecycle** (lock, locker fees, completion or cancellation).
 - **Three-pillar Proposal snapshot model** (`Ad1_Version + Ad2_Version + Terms`) with single approval per side, ensuring legal safety and clean state machines.

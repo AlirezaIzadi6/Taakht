@@ -21,7 +21,7 @@ flowchart TD
 
     subgraph External ["External services and infrastructure (Generic / External)"]
         Locker["Locker Partner API\n[Upstream]"]
-        DivarNotif["Divar Notification Service (OHS)\n[Upstream]"]
+        HostNotif["Host Notification Service (OHS)\n[Upstream]"]
         AuthMock["Auth / Identity Provider (Mock)\n[Upstream]"]
     end
 
@@ -34,7 +34,7 @@ flowchart TD
     Reputation -.->|"UserBlocked / UserUnblocked"| Matching
     Reputation -.->|"UserBlocked / UserUnblocked"| Communication
     Locker -->|"Anti-Corruption Layer (ACL)"| Deal
-    Communication -->|"Adapter"| DivarNotif
+    Communication -->|"Adapter"| HostNotif
     Deal -.->|"Domain Events"| Communication
     Ad -.->|"Domain Events"| Communication
     Matching -.->|"Domain Events"| Communication
@@ -74,8 +74,8 @@ Blocking also flows from Reputation: `UserBlocked` / `UserUnblocked` are consume
 - **Architectural analysis:** The locker partner's API (Ganjeh or another commercial partner) is independent of the Taakht domain, so changes to its model or webhooks must not leak into the clean Swap domain model. The ACL translates the partner's raw webhook data and API responses into the `DeliveryProvider` interface contract and internal domain events.
 
 ### 2.6. The Communication context
-- **Direction:** fully downstream (**Downstream / Conformist**) to the events of the Taakht system, and at the same time a consumer of Divar's messaging system.
-- **Architectural analysis:** This service listens to domain events (`MatchFound`, `AdEdited`, `AgreementReached`, ...) and translates these business facts into human-readable text, then delivers them through the `NotificationProvider` adapter to Divar's public messaging system (Open Host Service). The direct chat module also lives in this context for demo purposes.
+- **Direction:** fully downstream (**Downstream / Conformist**) to the events of the Taakht system, and at the same time a consumer of the host platform's messaging system.
+- **Architectural analysis:** This service listens to domain events (`MatchFound`, `AdEdited`, `AgreementReached`, ...) and translates these business facts into human-readable text, then delivers them through the `NotificationProvider` adapter to the host platform's public messaging system (Open Host Service). The direct chat module also lives in this context for demo purposes.
 
 ### 2.7. The User / Auth context
 - **Direction:** upstream **Generic Subdomain** that injects the identity (`UserId`) into the JWT token.
