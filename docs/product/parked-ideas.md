@@ -82,7 +82,7 @@ Each entry answers five questions: what the idea is, how it helps, why it is par
 
 - **Idea:** optional video of the item from several angles while creating an Ad.
 - **How it helps:** more trust for the counterparty, and good input for computer vision later.
-- **Why parked:** media storage and upload are outside the first version (Ads only reference Divar's photos).
+- **Why parked:** media storage and upload are outside the first version (Ads only reference external photos).
 - **What it needs:** media storage, upload handling, and a decision on moderation.
 - **Revisit when:** media storage is added for another reason.
 

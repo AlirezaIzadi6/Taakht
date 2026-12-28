@@ -112,12 +112,12 @@ This cluster is a downstream listener (Conformist / Translator) of the core syst
 
 | Actor | Command | Event | Policy afterwards |
 |---|---|---|---|
-| System (reacting to domain events) | `DispatchNotification` | `NotificationDispatched` | Events such as `MatchFound`, `NegotiationOpened`, `NegotiationAccepted`, `ProposalRevised`, `SwapCreated`, `PaymentTimedOut`, `SwapCompleted`, `NegotiationCancelled` and `AdHidden` (reason: cap) are translated to text and sent through `NotificationProvider` (Divar's messaging system). |
+| System (reacting to domain events) | `DispatchNotification` | `NotificationDispatched` | Events such as `MatchFound`, `NegotiationOpened`, `NegotiationAccepted`, `ProposalRevised`, `SwapCreated`, `PaymentTimedOut`, `SwapCompleted`, `NegotiationCancelled` and `AdHidden` (reason: cap) are translated to text and sent through `NotificationProvider` (the host platform's messaging system). |
 | User | `MarkNotificationAsRead` | `NotificationRead` | Read state in the UI only. |
 
 ### 4.2. Chat
 
-Chat is independent of negotiation and has no effect on negotiation timers or counters. Conversation key: **(pair of users, Ad)**, like Divar; each chat lives under its own Ad.
+Chat is independent of negotiation and has no effect on negotiation timers or counters. Conversation key: **(pair of users, Ad)**; each chat lives under its own Ad.
 
 | Actor | Command | Event | Policy afterwards |
 |---|---|---|---|

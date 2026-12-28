@@ -1,10 +1,10 @@
-# Consolidated Business Decisions: Taakht Project (Divar)
+# Consolidated Business Decisions: Taakht Project
 
 This log records why key business decisions were made or revised. For the current product picture, see [business-summary.md](business-summary.md).
 
 ## Revenue model
-- **Current decision:** Paid matching priority (**Priority Matching Tier**), following Divar's proven pattern, is the sole revenue source.
-- **Rationale:** Fixed ad fees do not hold for the whitelisted low-value categories, which are generally listed for free on Divar.
+- **Current decision:** Paid matching priority (**Priority Matching Tier**), following the host platform's proven pattern, is the sole revenue source.
+- **Rationale:** Fixed ad fees do not hold for the whitelisted low-value categories, which are generally listed for free on the host platform.
 - **Previous revision (1405/07/11):** An earlier idea to take a processing fee from a commitment deposit was dropped when deposits and all money movement were removed from the platform.
 
 ## Tax evasion / lack of formal registration of deal value
@@ -21,7 +21,7 @@ This log records why key business decisions were made or revised. For the curren
 - **Previous revision (1405/07/11):** Narrowed to **locker** handover only; courier handover is coordinated directly by the parties and is outside platform responsibility.
 
 ## Existing informal competitors
-- **Current decision:** Working assumption is that Divar's advantage rests on network effects (more ads → higher match probability + historical price data), not merely size.
+- **Current decision:** Working assumption is that the host platform's advantage rests on network effects (more ads → higher match probability + historical price data), not merely size.
 - **Status:** Real competitor research is still open ([open-items.md](../open-items.md)).
 
 ## Unsourced figures (90% ghosting, 15% vs. 2% conversion target)

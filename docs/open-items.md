@@ -61,9 +61,9 @@ Open questions that are not ADRs. Carried over from the Persian working list in 
 
 **Partners and real-team questions**
 - Locker partner: the integration capabilities needed (payment session with expiry, status webhook, status inquiry, `CancelReservation`, automatic refund for a late payment), and the locker price model (who sets it).
-- Paying the locker fee with Divar's wallet: public sources say it cannot be relied on. Keep a `LockerFeePaymentProvider` interface; a Divar-wallet adapter is optional and depends on Divar allowing payments to a partner.
-- For a real Divar team: is Divar's existing chat enough, or is a deal-specific chat needed (moderation, evidence in disputes)?
-- Research on informal swap competitors (Telegram and Instagram groups, Vinted-like apps), so that "why Divar wins" rests on evidence.
+- Paying the locker fee with the host platform's wallet: public sources say it cannot be relied on. Keep a `LockerFeePaymentProvider` interface; a host-wallet adapter is optional and depends on the host platform allowing payments to a partner.
+- For a real platform team: is the host platform's existing chat enough, or is a deal-specific chat needed (moderation, evidence in disputes)?
+- Research on informal swap competitors (Telegram and Instagram groups, Vinted-like apps), so that "why the host platform wins" rests on evidence.
 
 **Parked ideas** (pricing sub-domain, hotspots, multi-item Ads, filming, trust badge, and the user-interface questions) live in [product/parked-ideas.md](product/parked-ideas.md).
 

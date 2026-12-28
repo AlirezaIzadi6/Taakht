@@ -1,12 +1,12 @@
-# Architecture Overview: Taakht (Divar Barter Feature)
+# Architecture Overview: Taakht (Barter Feature)
 
 > This document shows the **current state** of the design, not the history of how we got here (that goes in `docs/adr/` and `architecture-decisions-log.md`). Whenever an important decision is finalised, this document is updated, not just appended to.
 
 ## 1. Purpose of the system
 
-A feature for matching and settling item swaps, built as an extra layer on top of Divar's existing classifieds platform, not as an independent marketplace. The design assumes a real connection to Divar; wherever that assumption is not real, it is marked explicitly.
+A feature for matching and settling item swaps, built as an extra layer on top of an existing classifieds platform, not as an independent marketplace. The design assumes a real connection to the host platform; wherever that assumption is not real, it is marked explicitly.
 
-## 2. System boundary: what belongs to Divar and what to this project
+## 2. System boundary: what belongs to the host platform and what to this project
 
 **Belongs to this project (designed and implemented, Core):**
 - The matching engine (Matching) and the eligibility configuration (Eligibility Config: a global policy, a whitelist of categories plus the neighbourhoods active in the pilot; it has nothing to do with the parties of a deal. It is the source of the options a user can choose from, so a disallowed item or neighbourhood is never shown, and server-side validation exists only for API security).
@@ -15,16 +15,16 @@ A feature for matching and settling item swaps, built as an extra layer on top o
 - Locker handover orchestration and the claim checklist. **No money passes through this system:** there is no escrow or blocked funds, and any financial transaction (for example the price difference) is entirely between the two parties.
 
 **Side services: Interface + Mock (Ports & Adapters):**
-Decision: no side service is merely "assumed or consumed from Divar". Each sits behind an interface defined by this project, with a mock implementation in phase 1. Replacing it later with a real implementation only changes the wiring, with no change to the Core.
+Decision: no side service is merely "assumed or consumed from the host platform". Each sits behind an interface defined by this project, with a mock implementation in phase 1. Replacing it later with a real implementation only changes the wiring, with no change to the Core.
 
 | Interface | Responsibility | Phase 1 (this project) | Later phase (optional, if time allows) |
 |---|---|---|---|
 | `AuthProvider` | Login / JWT | Issues an RS256 JWT for a seeded user; the password field is ignored (no password check), and there are no sessions or revocation | Real validation |
-| `TaxonomyProvider` | Reads Divar's category taxonomy and city/neighbourhood division | A small fixed dataset | Real integration with Divar's taxonomy |
+| `TaxonomyProvider` | Reads the host platform's category taxonomy and city/neighbourhood division | A small fixed dataset | Real integration with the host platform's taxonomy |
 | `KYCProvider` | Higher-level identity verification for locker handover | Not used: the locker eligibility check it serves is deferred | Integration with a real KYC service |
 | `DeliveryProvider` | Integration with the **locker** (the only handover method with an external partner), receiving payment and status webhooks, payment status inquiry, `CancelReservation`, `RefundPayment` (user eligibility check deferred to Phase 2) | Mock with fixed/simulated statuses (behind an ACL) | Integration with a real locker partner |
-| `ReportProvider` | Abuse reports (any user can be reported, even without a shared deal or negotiation: fake Ad, harassment, fraud intent) | Records a simple entry; the review workflow is the admin queue described in the Reputation service | Integration with Divar's real abuse-report system |
-| `NotificationProvider` | Sending notifications to external channels (Divar OHS) | Mostly a mock | Integration with Divar's messaging system |
+| `ReportProvider` | Abuse reports (any user can be reported, even without a shared deal or negotiation: fake Ad, harassment, fraud intent) | Records a simple entry; the review workflow is the admin queue described in the Reputation service | Integration with the host platform's real abuse-report system |
+| `NotificationProvider` | Sending notifications to external channels (host platform OHS) | Mostly a mock | Integration with the host platform's messaging system |
 
 **Removed:** `WalletProvider` and `PSP/EscrowGateway` do not exist. The platform does not lock, hold or move any money; wallet, gateway and escrow licensing are outside the project scope.
 
