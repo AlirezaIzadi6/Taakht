@@ -77,82 +77,99 @@ func GenerateBulkAds(count int, catalog TaxonomyCatalog) []DemoAd {
 
 	rng := rand.New(rand.NewPCG(42, 100))
 	userSlots := buildBulkUserSlots()
-	distances := []int32{2, 5, 10}
 	ads := make([]DemoAd, 0, count)
 
 	for i := 1; i <= count; i++ {
 		username := userSlots[(i-1)%len(userSlots)]
 		categoryID := pickWeightedLeaf(rng, hotLeaves, otherLeaves)
-
-		// 65% Tehran, 35% Shiraz; 60% inside central hub, 40% across all active neighbourhoods.
-		inTehran := (i-1)%20 < 13
-		allPool := catalog.TehranActive
-		hubPool := catalog.TehranHub
-		if !inTehran {
-			allPool = catalog.ShirazActive
-			hubPool = catalog.ShirazHub
-		}
-		inHub := len(hubPool) > 0 && rng.IntN(10) < 6
-		nbPool := allPool
-		if inHub {
-			nbPool = hubPool
-		}
-		neighbourhoodID := nbPool[rng.IntN(len(nbPool))]
-
-		var criteria *Criteria
-		roll := rng.IntN(20)
-		switch {
-		case roll < 12:
-			// 60%: specific weighted categories (2..4) + same-city neighbourhoods (3..5) + distance.
-			targetNbPool := allPool
-			if inHub && rng.IntN(10) < 8 {
-				targetNbPool = hubPool
-			}
-			distIdx := 1 + rng.IntN(2) // mostly 5 or 10 km
-			if rng.IntN(5) == 0 {
-				distIdx = 0 // 20% strict 2 km
-			}
-			criteria = &Criteria{
-				TargetCategoryIDs:      pickDistinctWeightedLeaves(rng, hotLeaves, otherLeaves, 2+rng.IntN(3)),
-				TargetNeighbourhoodIDs: pickDistinct(rng, targetNbPool, 3+rng.IntN(3)),
-				MaxDistanceKm:          int32Ptr(distances[distIdx]),
-			}
-		case roll < 17:
-			// 25%: specific weighted categories (2..3) + whole city + distance (5 or 10 km).
-			criteria = &Criteria{
-				TargetCategoryIDs: pickDistinctWeightedLeaves(rng, hotLeaves, otherLeaves, 2+rng.IntN(2)),
-				MaxDistanceKm:     int32Ptr(distances[1+rng.IntN(2)]),
-			}
-		case roll < 19 && len(catalog.ParentCategories) > 0:
-			// 10%: parent category + whole city or hub + distance (5 or 10 km).
-			var targetNbs []string
-			if rng.IntN(2) == 0 {
-				targetNbs = pickDistinct(rng, nbPool, 3+rng.IntN(3))
-			}
-			criteria = &Criteria{
-				TargetCategoryIDs:      []string{catalog.ParentCategories[rng.IntN(len(catalog.ParentCategories))]},
-				TargetNeighbourhoodIDs: targetNbs,
-				MaxDistanceKm:          int32Ptr(distances[1+rng.IntN(2)]),
-			}
-		default:
-			// 5%: any category in local neighbourhoods (creates realistic hot/high-match ads).
-			criteria = &Criteria{
-				TargetNeighbourhoodIDs: pickDistinct(rng, nbPool, 4+rng.IntN(3)),
-				MaxDistanceKm:          int32Ptr(distances[1+rng.IntN(2)]),
-			}
-		}
-
+		nbPick := pickBulkNeighbourhood(i, rng, catalog)
+		criteria := buildBulkCriteria(rng, catalog, hotLeaves, otherLeaves, nbPick)
 		desc := fmt.Sprintf("%s (#%d)", bulkDescriptions[rng.IntN(len(bulkDescriptions))], i)
 		ads = append(ads, DemoAd{
 			Username:        username,
 			CategoryID:      categoryID,
-			NeighbourhoodID: neighbourhoodID,
+			NeighbourhoodID: nbPick.id,
 			Description:     desc,
 			Criteria:        criteria,
 		})
 	}
 
 	return ads
+}
+
+type bulkNeighbourhoodPick struct {
+	id      string
+	allPool []string
+	nbPool  []string
+	hubPool []string
+	inHub   bool
+}
+
+func pickBulkNeighbourhood(i int, rng *rand.Rand, catalog TaxonomyCatalog) bulkNeighbourhoodPick {
+	// 65% Tehran, 35% Shiraz; 60% inside central hub, 40% across all active neighbourhoods.
+	allPool := catalog.TehranActive
+	hubPool := catalog.TehranHub
+	if (i-1)%20 >= 13 {
+		allPool = catalog.ShirazActive
+		hubPool = catalog.ShirazHub
+	}
+	inHub := len(hubPool) > 0 && rng.IntN(10) < 6
+	nbPool := allPool
+	if inHub {
+		nbPool = hubPool
+	}
+	return bulkNeighbourhoodPick{
+		id:      nbPool[rng.IntN(len(nbPool))],
+		allPool: allPool,
+		nbPool:  nbPool,
+		hubPool: hubPool,
+		inHub:   inHub,
+	}
+}
+
+func buildBulkCriteria(rng *rand.Rand, catalog TaxonomyCatalog, hotLeaves, otherLeaves []string, nb bulkNeighbourhoodPick) *Criteria {
+	distances := []int32{2, 5, 10}
+	roll := rng.IntN(20)
+	switch {
+	case roll < 12:
+		// 60%: specific weighted categories (2..4) + same-city neighbourhoods (3..5) + distance.
+		targetNbPool := nb.allPool
+		if nb.inHub && rng.IntN(10) < 8 {
+			targetNbPool = nb.hubPool
+		}
+		distIdx := 1 + rng.IntN(2) // mostly 5 or 10 km
+		if rng.IntN(5) == 0 {
+			distIdx = 0 // 20% strict 2 km
+		}
+		return &Criteria{
+			TargetCategoryIDs:      pickDistinctWeightedLeaves(rng, hotLeaves, otherLeaves, 2+rng.IntN(3)),
+			TargetNeighbourhoodIDs: pickDistinct(rng, targetNbPool, 3+rng.IntN(3)),
+			MaxDistanceKm:          int32Ptr(distances[distIdx]),
+		}
+	case roll < 17:
+		// 25%: specific weighted categories (2..3) + whole city + distance (5 or 10 km).
+		return &Criteria{
+			TargetCategoryIDs: pickDistinctWeightedLeaves(rng, hotLeaves, otherLeaves, 2+rng.IntN(2)),
+			MaxDistanceKm:     int32Ptr(distances[1+rng.IntN(2)]),
+		}
+	case roll < 19 && len(catalog.ParentCategories) > 0:
+		// 10%: parent category + whole city or hub + distance (5 or 10 km).
+		var targetNbs []string
+		if rng.IntN(2) == 0 {
+			targetNbs = pickDistinct(rng, nb.nbPool, 3+rng.IntN(3))
+		}
+		return &Criteria{
+			TargetCategoryIDs:      []string{catalog.ParentCategories[rng.IntN(len(catalog.ParentCategories))]},
+			TargetNeighbourhoodIDs: targetNbs,
+			MaxDistanceKm:          int32Ptr(distances[1+rng.IntN(2)]),
+		}
+	default:
+		// 5%: any category in local neighbourhoods (creates realistic hot/high-match ads).
+		return &Criteria{
+			TargetNeighbourhoodIDs: pickDistinct(rng, nb.nbPool, 4+rng.IntN(3)),
+			MaxDistanceKm:          int32Ptr(distances[1+rng.IntN(2)]),
+		}
+	}
 }
 
 func pickDistinct(rng *rand.Rand, pool []string, n int) []string {

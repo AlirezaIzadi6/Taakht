@@ -150,6 +150,14 @@ func ValidateItemAndCriteria(categoryID, neighbourhoodID, description string, ph
 		})
 	}
 
+	violations = append(violations, validatePhotos(photoURLs)...)
+	violations = append(violations, validateCriteria(criteria)...)
+
+	return violations
+}
+
+func validatePhotos(photoURLs []string) []Violation {
+	var violations []Violation
 	if len(photoURLs) > MaxPhotoURLs {
 		violations = append(violations, Violation{
 			Code:    ViolationTooManyPhotos,
@@ -168,7 +176,11 @@ func ValidateItemAndCriteria(categoryID, neighbourhoodID, description string, ph
 			})
 		}
 	}
+	return violations
+}
 
+func validateCriteria(criteria Criteria) []Violation {
+	var violations []Violation
 	if len(criteria.TargetCategoryIDs) > MaxTargetCategories {
 		violations = append(violations, Violation{
 			Code:    ViolationTooManyTargetCategories,
@@ -206,6 +218,5 @@ func ValidateItemAndCriteria(categoryID, neighbourhoodID, description string, ph
 			})
 		}
 	}
-
 	return violations
 }

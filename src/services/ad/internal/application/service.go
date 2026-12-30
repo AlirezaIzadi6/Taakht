@@ -60,6 +60,41 @@ func (s *Service) CreateAd(ctx context.Context, ownerID string, in CreateAdInput
 		domain.ValidateItemAndCriteria(categoryID, neighbourhoodID, in.Description, photoURLs, domainCriteria),
 	)
 
+	cityID, taxViolations := s.validateTaxonomy(categoryID, neighbourhoodID, targetCategoryIDs, targetNeighbourhoodIDs)
+	violations = append(violations, taxViolations...)
+
+	if len(violations) > 0 {
+		return AdDTO{}, NewValidationError(violations...)
+	}
+
+	ad, err := domain.NewAd(domain.NewAdParams{
+		ID:              s.idGen.NewID(),
+		OwnerID:         ownerID,
+		CategoryID:      categoryID,
+		NeighbourhoodID: neighbourhoodID,
+		CityID:          cityID,
+		Description:     in.Description,
+		PhotoURLs:       photoURLs,
+		Criteria:        domainCriteria,
+		Now:             s.clock.Now(),
+	})
+	if err != nil {
+		var derr *domain.ValidationError
+		if errors.As(err, &derr) {
+			return AdDTO{}, NewValidationError(fromDomainViolations(derr.Violations)...)
+		}
+		return AdDTO{}, err
+	}
+
+	if err := s.repo.Create(ctx, ad); err != nil {
+		return AdDTO{}, fmt.Errorf("create ad: %w", err)
+	}
+	return toAdDTO(ad), nil
+}
+
+func (s *Service) validateTaxonomy(categoryID, neighbourhoodID string, targetCategoryIDs, targetNeighbourhoodIDs []string) (string, []Violation) {
+	var violations []Violation
+
 	if categoryID != "" && !s.taxonomy.CategoryExists(categoryID) {
 		violations = append(violations, Violation{
 			Code:    ViolationCategoryNotFound,
@@ -99,6 +134,12 @@ func (s *Service) CreateAd(ctx context.Context, ownerID string, in CreateAdInput
 		}
 	}
 
+	violations = append(violations, s.validateTargetNeighbourhoods(cityID, targetNeighbourhoodIDs)...)
+	return cityID, violations
+}
+
+func (s *Service) validateTargetNeighbourhoods(cityID string, targetNeighbourhoodIDs []string) []Violation {
+	var violations []Violation
 	for i, nbID := range targetNeighbourhoodIDs {
 		if nbID == "" {
 			continue
@@ -125,34 +166,7 @@ func (s *Service) CreateAd(ctx context.Context, ownerID string, in CreateAdInput
 			})
 		}
 	}
-
-	if len(violations) > 0 {
-		return AdDTO{}, NewValidationError(violations...)
-	}
-
-	ad, err := domain.NewAd(domain.NewAdParams{
-		ID:              s.idGen.NewID(),
-		OwnerID:         ownerID,
-		CategoryID:      categoryID,
-		NeighbourhoodID: neighbourhoodID,
-		CityID:          cityID,
-		Description:     in.Description,
-		PhotoURLs:       photoURLs,
-		Criteria:        domainCriteria,
-		Now:             s.clock.Now(),
-	})
-	if err != nil {
-		var derr *domain.ValidationError
-		if errors.As(err, &derr) {
-			return AdDTO{}, NewValidationError(fromDomainViolations(derr.Violations)...)
-		}
-		return AdDTO{}, err
-	}
-
-	if err := s.repo.Create(ctx, ad); err != nil {
-		return AdDTO{}, fmt.Errorf("create ad: %w", err)
-	}
-	return toAdDTO(ad), nil
+	return violations
 }
 
 // GetAd validates adID and returns the Ad with its latest version.

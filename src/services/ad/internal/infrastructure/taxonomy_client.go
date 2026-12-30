@@ -125,26 +125,8 @@ func (c *TaxonomyCatalogClient) loadOnce(ctx context.Context, addr string) error
 
 	nbs := make(map[string]neighbourhoodEntry)
 	for _, city := range cityResp.GetCities() {
-		nbCtx, nbCancel := context.WithTimeout(ctx, rpcTimeout)
-		nbResp, err := client.ListNeighbourhoods(nbCtx, &taxonomyv1.ListNeighbourhoodsRequest{
-			CityId: city.GetId(),
-		})
-		nbCancel()
-		if err != nil {
-			return fmt.Errorf("list neighbourhoods for city %q: %w", city.GetId(), err)
-		}
-		for _, nb := range nbResp.GetNeighbourhoods() {
-			if nb.GetId() == "" {
-				continue
-			}
-			cityID := nb.GetCityId()
-			if cityID == "" {
-				cityID = city.GetId()
-			}
-			nbs[nb.GetId()] = neighbourhoodEntry{
-				cityID: cityID,
-				active: nb.GetActive(),
-			}
+		if err := loadCityNeighbourhoods(ctx, client, rpcTimeout, city.GetId(), nbs); err != nil {
+			return err
 		}
 	}
 
@@ -153,6 +135,37 @@ func (c *TaxonomyCatalogClient) loadOnce(ctx context.Context, addr string) error
 	c.neighbourhoods = nbs
 	c.ready = true
 	c.mu.Unlock()
+	return nil
+}
+
+func loadCityNeighbourhoods(
+	ctx context.Context,
+	client taxonomyv1.TaxonomyServiceClient,
+	timeout time.Duration,
+	cityID string,
+	out map[string]neighbourhoodEntry,
+) error {
+	nbCtx, nbCancel := context.WithTimeout(ctx, timeout)
+	nbResp, err := client.ListNeighbourhoods(nbCtx, &taxonomyv1.ListNeighbourhoodsRequest{
+		CityId: cityID,
+	})
+	nbCancel()
+	if err != nil {
+		return fmt.Errorf("list neighbourhoods for city %q: %w", cityID, err)
+	}
+	for _, nb := range nbResp.GetNeighbourhoods() {
+		if nb.GetId() == "" {
+			continue
+		}
+		nbCityID := nb.GetCityId()
+		if nbCityID == "" {
+			nbCityID = cityID
+		}
+		out[nb.GetId()] = neighbourhoodEntry{
+			cityID: nbCityID,
+			active: nb.GetActive(),
+		}
+	}
 	return nil
 }
 

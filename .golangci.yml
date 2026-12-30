@@ -11,8 +11,11 @@ linters:
     - contextcheck
     - errorlint
     - exhaustive
+    - funlen
+    - gocognit
     - gocritic
     - misspell
+    - nestif
     - nilerr
     - noctx
     - revive
@@ -22,6 +25,14 @@ linters:
   settings:
     errcheck:
       check-type-assertions: true
+    funlen:
+      lines: 130
+      statements: 70
+      ignore-comments: true
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 4
     revive:
       rules:
         - name: exported
@@ -32,7 +43,7 @@ linters:
       - std-error-handling
     rules:
       - path: _test\.go
-        linters: [errcheck, unparam]
+        linters: [errcheck, funlen, gocognit, nestif, unparam]
 
 formatters:
   enable:
