@@ -331,14 +331,7 @@ func SeedWithWorkers(ctx context.Context, client *Client, ads []DemoAd, workers 
 		workers = 1
 	}
 
-	var users []string
-	byUser := make(map[string][]DemoAd)
-	for _, ad := range ads {
-		if _, seen := byUser[ad.Username]; !seen {
-			users = append(users, ad.Username)
-		}
-		byUser[ad.Username] = append(byUser[ad.Username], ad)
-	}
+	users, byUser := groupAdsByUser(ads)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -359,21 +352,7 @@ func SeedWithWorkers(ctx context.Context, client *Client, ads []DemoAd, workers 
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for username := range jobs {
-				if ctx.Err() != nil {
-					return
-				}
-				c, s, err := seedUser(ctx, client, username, byUser[username], logger)
-				if err != nil {
-					errOnce.Do(func() {
-						firstErr = err
-						cancel()
-					})
-					return
-				}
-				createdTotal.Add(int64(c))
-				skippedTotal.Add(int64(s))
-			}
+			runSeedWorker(ctx, cancel, client, jobs, byUser, logger, &createdTotal, &skippedTotal, &errOnce, &firstErr)
 		}()
 	}
 	wg.Wait()
@@ -382,6 +361,46 @@ func SeedWithWorkers(ctx context.Context, client *Client, ads []DemoAd, workers 
 		Created: int(createdTotal.Load()),
 		Skipped: int(skippedTotal.Load()),
 	}, firstErr
+}
+
+func groupAdsByUser(ads []DemoAd) ([]string, map[string][]DemoAd) {
+	var users []string
+	byUser := make(map[string][]DemoAd)
+	for _, ad := range ads {
+		if _, seen := byUser[ad.Username]; !seen {
+			users = append(users, ad.Username)
+		}
+		byUser[ad.Username] = append(byUser[ad.Username], ad)
+	}
+	return users, byUser
+}
+
+func runSeedWorker(
+	ctx context.Context,
+	cancel context.CancelFunc,
+	client *Client,
+	jobs <-chan string,
+	byUser map[string][]DemoAd,
+	logger *slog.Logger,
+	createdTotal, skippedTotal *atomic.Int64,
+	errOnce *sync.Once,
+	firstErr *error,
+) {
+	for username := range jobs {
+		if ctx.Err() != nil {
+			return
+		}
+		c, s, err := seedUser(ctx, client, username, byUser[username], logger)
+		if err != nil {
+			errOnce.Do(func() {
+				*firstErr = err
+				cancel()
+			})
+			return
+		}
+		createdTotal.Add(int64(c))
+		skippedTotal.Add(int64(s))
+	}
 }
 
 func seedUser(ctx context.Context, client *Client, username string, ads []DemoAd, logger *slog.Logger) (int, int, error) {

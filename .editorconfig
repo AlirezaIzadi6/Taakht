@@ -76,8 +76,18 @@ dotnet_diagnostic.CA2007.severity = none          # ConfigureAwait: not needed i
 dotnet_diagnostic.CA1848.severity = suggestion    # LoggerMessage delegates
 dotnet_diagnostic.CA2016.severity = warning       # forward CancellationToken
 dotnet_diagnostic.CA2254.severity = warning       # log message templates must be static
+dotnet_diagnostic.CA1502.severity = warning       # cyclomatic complexity
+dotnet_diagnostic.CA1505.severity = warning       # maintainability index
+dotnet_diagnostic.CA1506.severity = warning       # class coupling
+
+# Composition roots register DI dependencies across many namespaces
+[**/Program.cs]
+dotnet_diagnostic.CA1506.severity = none
 
 # Tests: relax
 [tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none          # underscores in test names
 dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1502.severity = none
+dotnet_diagnostic.CA1505.severity = none
+dotnet_diagnostic.CA1506.severity = none
