@@ -1,6 +1,6 @@
 # Negotiation test matrix
 
-Design-level unit matrix for the Negotiation module. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [negotiation.md](../domain/negotiation.md); see [README.md](README.md) for the overall testing approach.
+Design-level unit matrix for the Negotiation module. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [negotiation.md](../domain/services/negotiation.md); see [README.md](README.md) for the overall testing approach.
 
 Every row is a unit test against the Negotiation model. The matrix asserts only the Negotiation state, not Ad or Swap state. Ad and Swap behaviour is outside this matrix. There are no executable tests in the design change.
 

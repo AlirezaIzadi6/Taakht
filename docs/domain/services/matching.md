@@ -1,6 +1,6 @@
 # Matching Domain Design
 
-This document specifies the domain model, invariants, state machines, matching/scoring rules, and communication contracts for the **Matching** service in Taakht. Terms follow [ubiquitous-language.md](ubiquitous-language.md) and [event-storming.md](event-storming.md); architecture decisions follow [ADR 0019](../adr/0019-use-elasticsearch-for-the-matching-index.md), [context-map.md](context-map.md), and [architecture-overview.md](../architecture/architecture-overview.md).
+This document specifies the domain model, invariants, state machines, matching/scoring rules, and communication contracts for the **Matching** service in Taakht. Terms follow [ubiquitous-language.md](../ubiquitous-language.md) and [event-storming.md](../event-storming.md); architecture decisions follow [ADR 0019](../../adr/0019-use-elasticsearch-for-the-matching-index.md), [context-map.md](../context-map.md), and [architecture-overview.md](../../architecture/architecture-overview.md).
 
 ---
 
@@ -172,5 +172,5 @@ Matching publishes events to the `matching.events` topic under package `taakht.m
   - **Additional Ranking Signals:** Open negotiation count and photo count as scoring factors.
   - **Two-Way User Blocking (`UserBlocked` / `UserUnblocked`):** Hiding blocked users' Ads in `SearchAds` and `FindMatchesForAd` and suppressing `MatchFound` between them.
   - **Ad Suspension (`AdSuspended` / `AdReinstated`):** Removing suspended Ads from the index and re-indexing on reinstatement if restored to `Published`.
-  - **Index Rebuild & Sharding by `city_id`:** Rebuilding the derived index from compacted events and sharding beyond a single node ([open-items.md](../open-items.md), item 16).
-  - **Broader Search Row & Polygon Distance Matrix:** Separate broader-results row in Search and polygon-based neighbourhood distances ([parked-ideas.md](../product/parked-ideas.md)).
+  - **Index Rebuild & Sharding by `city_id`:** Rebuilding the derived index from compacted events and sharding beyond a single node ([open-items.md](../../open-items.md), item 16).
+  - **Broader Search Row & Polygon Distance Matrix:** Separate broader-results row in Search and polygon-based neighbourhood distances ([parked-ideas.md](../../product/parked-ideas.md)).

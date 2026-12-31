@@ -2,7 +2,7 @@
 
 The Deal service is one deployable .NET service holding two modules, **Negotiation** and **Swap**, as a modular monolith ([ADR 0016](../../../docs/adr/0016-structure-deal-as-modular-monolith.md)). Each module owns its own domain, its own tables and its own API contract; they do not share a transaction.
 
-The domain designs are [negotiation.md](../../../docs/domain/negotiation.md) and [swap.md](../../../docs/domain/swap.md). This readme covers how the service is built, not what the domain means.
+The domain designs are [negotiation.md](../../../docs/domain/services/negotiation.md) and [swap.md](../../../docs/domain/services/swap.md). This readme covers how the service is built, not what the domain means.
 
 > The service is not scaffolded yet (#83). This readme records the decisions that the domain designs deliberately leave to the implementation, so they are not lost when the code is written.
 

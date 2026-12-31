@@ -1,6 +1,6 @@
 # Ad test matrix
 
-Design-level unit matrix for the **Ad** service (Slice 1: `CreateAd`, `GetAd`, `GetAdVersion`, `ListMyAds`). It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [ad.md](../domain/ad.md); see [README.md](README.md) for the overall testing approach.
+Design-level unit matrix for the **Ad** service (Slice 1: `CreateAd`, `GetAd`, `GetAdVersion`, `ListMyAds`). It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [ad.md](../domain/services/ad.md); see [README.md](README.md) for the overall testing approach.
 
 Every row is a unit test against the Ad domain model or application service using in-memory fakes/stubs for ports (no database, network, or Kafka).
 

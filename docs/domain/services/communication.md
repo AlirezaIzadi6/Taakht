@@ -1,6 +1,6 @@
 # Communication Domain Design
 
-This document specifies the domain model, invariants, policies, state machines, and communication contracts for the **Communication** service and the **`NotificationProvider`** mock in Taakht. Terms follow [ubiquitous-language.md](ubiquitous-language.md) and [event-storming.md](event-storming.md); architecture decisions follow [context-map.md](context-map.md) and [architecture-overview.md](../architecture/architecture-overview.md).
+This document specifies the domain model, invariants, policies, state machines, and communication contracts for the **Communication** service and the **`NotificationProvider`** mock in Taakht. Terms follow [ubiquitous-language.md](../ubiquitous-language.md) and [event-storming.md](../event-storming.md); architecture decisions follow [context-map.md](../context-map.md) and [architecture-overview.md](../../architecture/architecture-overview.md).
 
 ---
 
@@ -92,7 +92,7 @@ The `Chat` aggregate consists of the aggregate root (`Chat`) and its append-only
 #### C. `Notification` Invariants
 6. **Single Recipient Ownership:** Every `Notification` belongs to exactly one `recipient_user_id`. Only that user may list it or mark it as read.
 7. **One-Way Read Lifecycle:** A `Notification` is created in `Unread` state and transitions only to `Read` via `MarkNotificationAsRead`. It never reverts to `Unread`; marking an already-`Read` notification is a no-op (no duplicate `NotificationRead` event).
-8. **At-Most-Once Event Translation:** Each upstream domain event produces at most one `Notification` per recipient. *(Implemented via inbox deduplication on `(source_event_id, recipient_user_id)` per [ADR 0015](../adr/0015-deliver-events-at-least-once-with-idempotent-consumers.md).)*
+8. **At-Most-Once Event Translation:** Each upstream domain event produces at most one `Notification` per recipient (`(source_event_id, recipient_user_id)`).
 
 #### D. Match Notification Policies
 9. **Pair Deduplication:** A directed pair `(own_ad_id, matched_ad_id)` never triggers a match notification for the same recipient more than once.

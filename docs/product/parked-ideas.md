@@ -220,7 +220,7 @@ These are Swap-module items only. Ad-side and Negotiation-side Phase 2 items are
 
 ## Reputation Phase 2 (deliberately deferred)
 
-These are Reputation-service items omitted from [reputation.md](../domain/reputation.md) and the initial `taakht.reputation.v1` contracts. They fit onto the same per-user event-stream model when scheduled.
+These are Reputation-service items omitted from [reputation.md](../domain/services/reputation.md) and the initial `taakht.reputation.v1` contracts. They fit onto the same per-user event-stream model when scheduled.
 
 ### Trust score calculation, calibration, and `TrustScoreUpdated` publishing
 

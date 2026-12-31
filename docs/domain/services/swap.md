@@ -2,7 +2,7 @@
 
 ## 1. Purpose and boundaries
 
-Swap is the second module inside the **Deal** Modular Monolith ([ADR 0016](../adr/0016-structure-deal-as-modular-monolith.md)). It owns the definite, physical, and logistical phase of a Deal: claiming the exclusive Ad lock when the parties agree, freezing the agreed snapshot in the **Audit Vault**, running the physical-handover **Saga** ([ADR 0018](../adr/0018-run-the-swap-lifecycle-as-a-saga.md)), relaying locker-fee payments through `DeliveryProvider`, enforcing the one-hour payment deadline, and driving completion or compensating cancellation.
+Swap is the second module inside the **Deal** Modular Monolith ([ADR 0016](../../adr/0016-structure-deal-as-modular-monolith.md)). It owns the definite, physical, and logistical phase of a Deal: claiming the exclusive Ad lock when the parties agree, freezing the agreed snapshot in the **Audit Vault**, running the physical-handover **Saga** ([ADR 0018](../../adr/0018-run-the-swap-lifecycle-as-a-saga.md)), relaying locker-fee payments through `DeliveryProvider`, enforcing the one-hour payment deadline, and driving completion or compensating cancellation.
 
 Swap does **not** own:
 
@@ -15,7 +15,7 @@ Swap does **not** own:
 
 ## 2. Terms
 
-The terms follow [ubiquitous-language.md](ubiquitous-language.md): **Deal**, **Negotiation**, **Swap**, **Ad**, **Proposal**, **Terms**, **Agreement** (`AgreementReached`), **Audit Vault**, **Locker Leg**, **Locker Fee**, **Payment Deadline**, **Penalty**.
+The terms follow [ubiquitous-language.md](../ubiquitous-language.md): **Deal**, **Negotiation**, **Swap**, **Ad**, **Proposal**, **Terms**, **Agreement** (`AgreementReached`), **Audit Vault**, **Locker Leg**, **Locker Fee**, **Payment Deadline**, **Penalty**.
 
 Swap publishes `SwapCreated`, `LockerFeePaid`, `PaymentTimedOut`, `SwapCancelled` and `SwapCompleted`.
 
@@ -185,7 +185,7 @@ Neither read changes a Swap.
 
 ## 10. Phase 2
 
-The following are deliberately deferred and recorded in [parked-ideas.md](../product/parked-ideas.md):
+The following are deliberately deferred and recorded in [parked-ideas.md](../../product/parked-ideas.md):
 
 - pagination, status filters and sorting on the swap list;
 - tracking locker drop-off, pick-up and disputes beyond the fee payment;

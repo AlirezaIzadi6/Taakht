@@ -7,7 +7,7 @@
 
 ## Context
 
-Matching ([ADR 0002](0002-split-the-system-into-five-services.md)) keeps a derived index of Ads, built from Ad events and rebuildable from them ([ADR 0011](0011-use-kafka-for-events-between-services.md), [ADR 0015](0015-deliver-events-at-least-once-with-idempotent-consumers.md)). The [matching rules](../domain/matching.md) set what it must do:
+Matching ([ADR 0002](0002-split-the-system-into-five-services.md)) keeps a derived index of Ads, built from Ad events and rebuildable from them ([ADR 0011](0011-use-kafka-for-events-between-services.md), [ADR 0015](0015-deliver-events-at-least-once-with-idempotent-consumers.md)). The [matching rules](../domain/services/matching.md) set what it must do:
 
 - Two-way matching: each side's "have" must fit the other's "want".
 - Categories form a tree, and the further apart two compatible categories are, the lower the score.
@@ -43,5 +43,5 @@ Only option 1 was load-tested, on synthetic data up to 1,000,000 Ads (see the ev
 
 ## References
 
-- [Matching rules](../domain/matching.md), [decisions log](../architecture/architecture-decisions-log.md) (the neighbourhood-based search entry), [architecture overview](../architecture/architecture-overview.md)
+- [Matching rules](../domain/services/matching.md), [decisions log](../architecture/architecture-decisions-log.md) (the neighbourhood-based search entry), [architecture overview](../architecture/architecture-overview.md)
 - Taakht MVP: `docs/product/mvp-plan.md` ("Search: plain SQL in the matching database") and `docs/testing/load-test-results.md`

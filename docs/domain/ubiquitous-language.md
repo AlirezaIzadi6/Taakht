@@ -9,8 +9,8 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 | Term | Kind | Precise definition |
 |---|---|---|
 | **Deal** | Bounded Context / Service | The largest container of a deal in Taakht, implemented as a Modular Monolith in .NET. It contains both the negotiation phase (Negotiation) and the physical exchange (Swap). There is no event called `DealCreated`; the name is only an architectural boundary. |
-| **Negotiation** | Module / Aggregate Root | The first phase of a Deal: the human world of bargaining, changing minds and uncertainty. It starts with the first request and ends with agreement and Swap outcome, decline, withdrawal, expiry, or cancellation. See [negotiation.md](negotiation.md). |
-| **Swap** | Module / Aggregate Root | The second phase of a Deal: the definite, physical and logistical world. It starts when `AgreementReached` is emitted and becomes binding only once the exclusive lock (`ExclusiveLockAcquired`) is acquired, so a Swap that never gets the lock is discarded. It records the evidence (**Audit Vault**) and relays the locker-fee payment. See [swap.md](swap.md). |
+| **Negotiation** | Module / Aggregate Root | The first phase of a Deal: the human world of bargaining, changing minds and uncertainty. It starts with the first request and ends with agreement and Swap outcome, decline, withdrawal, expiry, or cancellation. See [negotiation.md](services/negotiation.md). |
+| **Swap** | Module / Aggregate Root | The second phase of a Deal: the definite, physical and logistical world. It starts when `AgreementReached` is emitted and becomes binding only once the exclusive lock (`ExclusiveLockAcquired`) is acquired, so a Swap that never gets the lock is discarded. It records the evidence (**Audit Vault**) and relays the locker-fee payment. See [swap.md](services/swap.md). |
 
 ---
 
@@ -18,7 +18,7 @@ This document defines the standard, agreed vocabulary of the Taakht system, foll
 
 | Term | Kind | Precise definition |
 |---|---|---|
-| **Ad** | Aggregate Root | The persistent advertisement of an item in the Ad service, with a stable id and immutable versions (`AdVersion`). It has an "I have" side (required: a category, which can be very general, and the neighbourhood of the item; optional: description and photo references, e.g. CDN image URLs or asset keys) and an "I want" side (a Criteria, all optional). An Ad belongs to one city. (Category-specific claim checklists and the 10-negotiation cap are postponed to later phases; see [parked-ideas.md](../product/parked-ideas.md).) See [ad.md](ad.md) and [matching.md](matching.md). |
+| **Ad** | Aggregate Root | The persistent advertisement of an item in the Ad service, with a stable id and immutable versions (`AdVersion`). It has an "I have" side (required: a category, which can be very general, and the neighbourhood of the item; optional: description and photo references, e.g. CDN image URLs or asset keys) and an "I want" side (a Criteria, all optional). An Ad belongs to one city. (Category-specific claim checklists and the 10-negotiation cap are postponed to later phases; see [parked-ideas.md](../product/parked-ideas.md).) See [ad.md](services/ad.md) and [matching.md](services/matching.md). |
 | **Criteria** | Value Object | What someone is looking for: categories (empty means any), neighbourhoods of the city (empty means the whole city) and an optional maximum distance (2, 5 or 10 km); no value or price in the first version. Inside an Ad it is the "I want" side and is stored with the Ad; in a search it is ad-hoc, not stored, and passed directly to the Matching index. |
 | **Proposal** | Entity / Snapshot | An immutable snapshot entity owned by the Negotiation aggregate. A Proposal has three components: `(requester AdRef + target AdRef + Terms)`. It is immutable; any change to the Ads or the Terms invalidates the current Proposal and a new Proposal is created. |
 | **Terms** | Value Object | The logistics details and the agreed price difference inside a Proposal: the delivery method for each leg (locker or in person/courier) and the agreed price difference, settled outside the system. |
@@ -60,7 +60,7 @@ To avoid overlap and conflicts between concepts, these verbs are standardised st
 
 | Term | Kind | Precise definition |
 |---|---|---|
-| **UserReputation** | Aggregate Root / Stream | The per-user event-sourced aggregate in Reputation, lazily rehydrated from that user's event stream (`user_id`) with optimistic concurrency. See [reputation.md](reputation.md). |
+| **UserReputation** | Aggregate Root / Stream | The per-user event-sourced aggregate in Reputation, lazily rehydrated from that user's event stream (`user_id`) with optimistic concurrency. See [reputation.md](services/reputation.md). |
 | **Trust Score** | Projection / State | A user's internal trust score, calculated from the history of Event Sourced events and never shown to end users. *(Publishing `TrustScoreUpdated` to Matching is Phase 2.)* |
 | **SubmitReview** | Command | *(Phase 2)* The deal party's answer to "were you satisfied with the deal?" after `SwapCompleted` (the answer shape, yes/no or score, and the time window are decided later). It is an input to the other party's internal score and is not shown to the user. |
 | **AbuseReport** | Entity / Record | A report of a user's misconduct submitted via `ReportAbuse` against a target user (optionally referencing an Ad, Negotiation, Swap, or Chat), recorded on the target user's stream. |
