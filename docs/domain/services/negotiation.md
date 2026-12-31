@@ -10,7 +10,7 @@ No money moves through Taakht. The agreed price difference is recorded in the Te
 
 ## 2. Terms
 
-The terms follow [ubiquitous-language.md](ubiquitous-language.md): **Deal**, **Negotiation**, **Proposal**, **Terms**, **Agreement**, **Request**, **Accept**, **Decline**, **Revise**, **Rebase**, **Approve**, **Retract**, **Withdraw**, **Expire**, **Cancel**. There is no `DealCreated`, `NegotiationStarted`, `Offer` or `Deal` event.
+The terms follow [ubiquitous-language.md](../ubiquitous-language.md): **Deal**, **Negotiation**, **Proposal**, **Terms**, **Agreement**, **Request**, **Accept**, **Decline**, **Revise**, **Rebase**, **Approve**, **Retract**, **Withdraw**, **Expire**, **Cancel**. There is no `DealCreated`, `NegotiationStarted`, `Offer` or `Deal` event.
 
 ## 3. Domain model
 
@@ -174,200 +174,35 @@ At most one negotiation may be non-terminal for an unordered Ad pair. The non-te
 
 ### Transitions
 
-| From | Trigger | To | Outcome |
-|---|---|---|---|
-| — | `RequestNegotiation` | `Pending` | `NegotiationOpened`; Proposal v1 (`Initial`) |
-| `Pending` | `AcceptNegotiation` | `Active` | `NegotiationAccepted` (after any `ProposalRevised(AdChanged)` rebase if `AdFacts` version already jumped); clock extended |
-| `Pending` | `AcceptNegotiation` when either Ad is `Locked`/`Closed` | `Closed(Cancelled(Transferred))` | `NegotiationCancelled`; the accept fails |
-| `Pending` | `DeclineNegotiation` | `Closed(Declined)` | `NegotiationDeclined`; pair freed |
-| `Pending`, `Active` | `WithdrawNegotiation` | `Closed(Withdrawn)` | `NegotiationWithdrawn`; pair freed |
-| `Pending`, `Active` | `ExpireNegotiation` | `Closed(Expired)` | `NegotiationExpired`; pair freed |
-| `Pending`, `Active`, `WaitingForLock` | system `CancelNegotiation` | `Closed(Cancelled(reason))` | `NegotiationCancelled` |
-| `Active` | `ReviseProposal` | `Active` | `ProposalRevised(UserRevised)`; new Proposal; approvals cleared; clock extended |
-| `Pending`, `Active` | `RebaseProposal` from `AdEdited` | same state | `ProposalRevised(AdChanged)`; new Proposal; approvals cleared; no clock extension |
-| `WaitingForLock` | `RebaseProposal` from `AdEdited` or `VersionChanged` (matching `proposalId`) | `Active` | `ProposalRevised(AdChanged)` per changed Ad; both approve again; `expiresAt` resumes without extending `lastActivityAt` |
-| `Active` | `ApproveProposal` | `Active` or `WaitingForLock` | `ProposalApproved` (no-op if duplicate by same party); when both approve, `AgreementReached` and `expiresAt` unset |
-| `Active` | `RetractApproval` | `Active` | `ApprovalRetracted`; approval removed; no clock extension |
-| `WaitingForLock` | lock succeeds (matching `proposalId`) | `Agreed` | `swapId` recorded (no new Negotiation event for winner); every other `Pending`/`Active`/`WaitingForLock` negotiation on either Ad `CancelNegotiation(Transferred)` |
-| `WaitingForLock` | lock refused `AlreadyLocked` (matching `proposalId`) | `Closed(Cancelled(Transferred))` | `NegotiationCancelled` |
-| `WaitingForLock` | lock timeout | `WaitingForLock` | no state change; the lock is retried |
-| `Agreed` | `SwapCompleted` | `Closed(Agreed)` | terminal (no new Negotiation event); no reopen |
-| `Agreed` | `SwapCancelled` | `Closed(Cancelled(SwapCancelled))` | `NegotiationCancelled`; terminal; no reopen |
-| `Agreed` | `AdClosed` matching its `swapId` | `Closed(Agreed)` | idempotent confirmation (no new Negotiation event); cleanup |
-| `Pending`, `Active`, `WaitingForLock`, `Agreed` (non-matching) | `AdClosed` | `Closed(Cancelled(Transferred))` | `NegotiationCancelled` |
-| `Closed(...)` | any command or event | unchanged | terminal; no further command; ignore events |
+This is the complete trigger set; any trigger outside this table does not change a negotiation.
 
-### Trigger and action map
-
-This is the complete current trigger set. A trigger outside this table does not change a negotiation. For user commands, a non-participant learns nothing about whether the negotiation exists; invalid input, an invalid state and an invalid Ad state are rejected.
-
-| Trigger | Kind | Valid state or input | Action | Otherwise |
+| Trigger | Actor | Preconditions (From State & Input) | Next State | Clock & Side Effects / Event |
 |---|---|---|---|---|
-| `RequestNegotiation` | user | no existing non-terminal pair; both current `AdFacts` present; owner/same-city/state checks pass; versions captured | create `Pending`, Proposal v1 (`Initial`) | reject; no negotiation or event |
-| `AcceptNegotiation` | target user | `Pending`; both current Ad states `Published`/`Hidden` | rebase if `AdFacts` version jumped; `Active`; extend clock; emit `NegotiationAccepted` | if `Locked`/`Closed`: close `Closed(Cancelled(Transferred))` and emit `NegotiationCancelled`, then reject; if wrong state/actor: reject without closing |
-| `DeclineNegotiation` | target user | `Pending` | `Closed(Declined)` | reject |
-| `WithdrawNegotiation` | either user | `Pending` or `Active` | `Closed(Withdrawn)` | reject, including `WaitingForLock`/`Agreed` |
-| `ReviseProposal` | either user | `Active`; current `proposalId`; valid `Terms` (non-`UNSPECIFIED` delivery, `currency == "IRT"`) | new Proposal with new Terms; clear approvals; extend clock | reject |
-| `ApproveProposal` | either user | `Active`; current `proposalId` | if already approved by actor: idempotent no-op; else create Approval, extend clock, emit `ProposalApproved`, and if both approved -> `WaitingForLock` + clear `expiresAt` + emit `AgreementReached` | reject |
-| `RetractApproval` | either user | `Active`; current `proposalId`; approval exists | remove the Approval; update `updatedAt`; do not extend `lastActivityAt` | reject |
-| `ExpireNegotiation` | system | `Pending` or `Active`; `expiresAt <= now` | `Closed(Expired)` | ignore |
-| `CancelNegotiation` | system | `Pending`, `Active`, or `WaitingForLock` | `Closed(Cancelled(reason))` | ignore |
-| lock success | Swap result | `WaitingForLock`; matching `proposalId` | `Agreed`; record `swapId`; cancel every other `Pending`/`Active`/`WaitingForLock` pair negotiation (`Transferred`) | ignore |
-| lock `AlreadyLocked` | Swap result | `WaitingForLock`; matching `proposalId` | `Closed(Cancelled(Transferred))` | ignore |
-| lock `VersionChanged` | Swap result | `WaitingForLock`; matching `proposalId`; current versions of the Ads | rebase per Ad whose current version exceeds active Proposal; return to `Active`; both approve again; no `lastActivityAt` extension | ignore |
-| lock timeout | Swap result | `WaitingForLock` | remain; the lock is retried | ignore |
-| `AdEdited` | Ad event | `Pending`/`Active`/`WaitingForLock`; involved Ad; newer version | rebase with new version and same Terms; clear approvals; `WaitingForLock` -> `Active`; no `lastActivityAt` extension | ignore: `Agreed`/`Closed`, older/equal version, other Ad |
-| `AdClosed` | Ad event | any state of a negotiation involving the Ad | winner: `Closed(Agreed)`; otherwise non-terminal: `Closed(Cancelled(Transferred))`; no new request | already `Closed`: no state change; cleanup is idempotent |
-| `SwapCompleted` | Swap event | `Agreed` | `Closed(Agreed)` | ignore |
-| `SwapCancelled` | Swap event | `Agreed` | `Closed(Cancelled(SwapCancelled))` | ignore |
-| `GetNegotiation` / `ListNegotiations` | user query | participant | no state or clock change | reject a non-participant without revealing the negotiation |
+| `RequestNegotiation` | Requester | No non-terminal unordered-pair negotiation; `requesterAd` `Published`/`Hidden` (owned by actor), `targetAd` `Published` (other owner, same `cityId`), different Ads | `Pending` | Proposal v1 (`Initial`, `InPersonOrCourier` both legs, `0 IRT`); `openedAt = lastActivityAt = updatedAt = now`; `absoluteDeadline = now + 30d`; `expiresAt = now + 3d`; emits `NegotiationOpened` |
+| `AcceptNegotiation` | Target user | `Pending`; both current `AdFacts` `Published`/`Hidden` | `Active` | Rebases Proposal (`ProposalRevised(AdChanged)`) if either `AdFacts.version` jumped; extends `lastActivityAt` and `expiresAt`; emits `NegotiationAccepted` |
+| `AcceptNegotiation` | Target user | `Pending`; either current `AdFacts` is `Locked` or `Closed` | `Closed(Cancelled(Transferred))` | Emits `NegotiationCancelled(Transferred)` and **rejects** the command; frees pair |
+| `DeclineNegotiation` | Target user | `Pending` | `Closed(Declined)` | Unsets `expiresAt`; emits `NegotiationDeclined`; frees pair |
+| `WithdrawNegotiation` | Either party | `Pending` or `Active` | `Closed(Withdrawn)` | Unsets `expiresAt`; emits `NegotiationWithdrawn`; frees pair |
+| `ReviseProposal` | Either party | `Active`; matching `proposalId`; valid `Terms` (non-`Unspecified` delivery, `currency == "IRT"`) | `Active` | New Proposal (`UserRevised`) with same Ad versions and new `Terms`; clears approvals; extends `lastActivityAt` and `expiresAt`; emits `ProposalRevised(actorUserId)` |
+| `RebaseProposal` (`AdEdited` / `VersionChanged`) | System | `Pending`, `Active`, or `WaitingForLock`; involved Ad with `version > activeProposal.versionFor(adId)` | `Pending` / `Active` (`WaitingForLock` -> `Active`) | New Proposal (`AdChanged`) with newer Ad version and same `Terms`; clears approvals; updates `updatedAt` without extending `lastActivityAt`; if from `WaitingForLock`, resumes `expiresAt = min(lastActivityAt + 3d, absoluteDeadline)`; emits `ProposalRevised(changedAdId)` |
+| `ApproveProposal` | Either party | `Active`; matching `proposalId` | `Active` or `WaitingForLock` | Duplicate by same party is an idempotent no-op (no clock extension, no event). Otherwise records Approval, extends `lastActivityAt` and `expiresAt`, emits `ProposalApproved`; when both approve, freezes Proposal, moves to `WaitingForLock`, unsets `expiresAt`, emits `AgreementReached`, hands to Swap |
+| `RetractApproval` | Either party | `Active`; matching `proposalId`; actor has an Approval | `Active` | Removes Approval; updates `updatedAt` (no `lastActivityAt` or `expiresAt` extension); emits `ApprovalRetracted` |
+| `ExpireNegotiation` | System | `Pending` or `Active`; `expiresAt <= now` | `Closed(Expired)` | Unsets `expiresAt`; emits `NegotiationExpired`; frees pair |
+| `CancelNegotiation` | System | `Pending`, `Active`, or `WaitingForLock` | `Closed(Cancelled(reason))` | Unsets `expiresAt`; emits `NegotiationCancelled`; frees pair |
+| Lock succeeds | Swap result | `WaitingForLock`; matching `proposalId` | `Agreed` | Records `swapId` (no new Negotiation event for winner); cancels every other `Pending`/`Active`/`WaitingForLock` negotiation on either Ad (`Cancelled(Transferred)`) |
+| Lock `AlreadyLocked` | Swap result | `WaitingForLock`; matching `proposalId` | `Closed(Cancelled(Transferred))` | Emits `NegotiationCancelled(Transferred)`; frees pair |
+| Lock `VersionChanged` | Swap result | `WaitingForLock`; matching `proposalId`; current Ad versions | `Active` | Runs `RebaseProposal` per Ad whose current version exceeds `activeProposal` (see `RebaseProposal` row) |
+| Lock timeout | Swap result | `WaitingForLock` | `WaitingForLock` | No state change; lock is retried |
+| `SwapCompleted` | Swap event | `Agreed` | `Closed(Agreed)` | Terminal (no new Negotiation event); no reopen |
+| `SwapCancelled` | Swap event | `Agreed` | `Closed(Cancelled(SwapCancelled))` | Emits `NegotiationCancelled(SwapCancelled)`; terminal; no reopen |
+| `AdClosed` | Ad event | Any non-terminal state involving the Ad | `Closed(Agreed)` (if `Agreed` with matching `swapId`) or `Closed(Cancelled(Transferred))` | Idempotent cleanup on `Closed`; emits `NegotiationCancelled(Transferred)` for non-winner; blocks new requests |
+| `GetNegotiation` / `ListNegotiations` | Participant | Caller is `requester.userId` or `target.userId` | Unchanged | Read-only; no state or clock change |
 
-### Requests and responses
+### Edge rules and rejection behaviour
 
-```text
-on RequestNegotiation(requesterUserId, requesterAdId, targetAdId):
-  requesterAd = load current AdFacts(requesterAdId)
-  targetAd = load current AdFacts(targetAdId)
-  require requesterAd.ownerId == requesterUserId
-  require targetAd.ownerId != requesterUserId
-  require requesterAdId != targetAdId
-  require requesterAd.cityId == targetAd.cityId
-  require targetAd.state == Published
-  require requesterAd.state in {Published, Hidden}
-  require no non-terminal negotiation for unorderedPair(requesterAdId, targetAdId)
-  create Negotiation(
-    state = Pending,
-    requester = Participant(requesterUserId, requesterAdId),
-    target = Participant(targetAd.ownerId, targetAdId),
-    openedAt = now,
-    lastActivityAt = now,
-    updatedAt = now,
-    absoluteDeadline = now + 30 days,
-    expiresAt = now + 3 days,
-    activeProposal = Proposal v1 with
-      AdRef(requesterAdId, requesterAd.version),
-      AdRef(targetAdId, targetAd.version),
-      default Terms (InPersonOrCourier, InPersonOrCourier, 0 IRT),
-      changeReason = Initial)
-  emit NegotiationOpened
-```
-
-```text
-on AcceptNegotiation(negotiationId, actorUserId):
-  n = load negotiation
-  require actorUserId == n.target.userId
-  require n.state == Pending
-  requesterAd = load current AdFacts(n.requester.adId)
-  targetAd = load current AdFacts(n.target.adId)
-  if targetAd.state in {Locked, Closed} or requesterAd.state in {Locked, Closed}:
-    n.close(Cancelled(Transferred))
-    emit NegotiationCancelled(Transferred)
-    return rejected
-  require targetAd.state in {Published, Hidden}
-  require requesterAd.state in {Published, Hidden}
-  if requesterAd.version > n.activeProposal.requesterAd.version:
-    rebase activeProposal to requesterAd.version (AdChanged), emit ProposalRevised
-  if targetAd.version > n.activeProposal.targetAd.version:
-    rebase activeProposal to targetAd.version (AdChanged), emit ProposalRevised
-  n.state = Active
-  n.lastActivityAt = now
-  n.updatedAt = now
-  n.expiresAt = min(now + 3 days, n.absoluteDeadline)
-  emit NegotiationAccepted
-```
-
-An `Accept` of a `Locked` or `Closed` Ad closes the negotiation as `Closed(Cancelled(Transferred))` and emits `NegotiationCancelled`. A `Hidden` target is valid for an existing negotiation; only a new request requires a `Published` target.
-
-```text
-on DeclineNegotiation(negotiationId, actorUserId):
-  require actorUserId == target.userId
-  require state == Pending
-  close(Declined); emit NegotiationDeclined
-
-on WithdrawNegotiation(negotiationId, actorUserId):
-  require actorUserId in {requester.userId, target.userId}
-  require state in {Pending, Active}
-  close(Withdrawn, actorUserId); emit NegotiationWithdrawn
-```
-
-Decline, withdrawal and expiry free the unordered pair.
-
-### Revision and approval
-
-```text
-on ReviseProposal(negotiationId, proposalId, actorUserId, newTerms):
-  require actorUserId in {requester.userId, target.userId}
-  require state == Active
-  require proposalId == activeProposal.id
-  require newTerms.requesterDelivery in {Locker, InPersonOrCourier}
-  require newTerms.targetDelivery in {Locker, InPersonOrCourier}
-  require newTerms.priceDifference.currency == "IRT"
-  activeProposal = new Proposal(activeProposal Ads, newTerms, UserRevised)
-  clear all approvals
-  lastActivityAt = now
-  updatedAt = now
-  expiresAt = min(now + 3 days, absoluteDeadline)
-  emit ProposalRevised(actorUserId)
-```
-
-```text
-on RebaseProposal(negotiationId, adId, version):
-  require state in {Pending, Active, WaitingForLock}
-  require adId in {requester.adId, target.adId}
-  require version > activeProposal.versionFor(adId)
-  activeProposal = new Proposal(Ad versions with the new version, same Terms, AdChanged)
-  clear all approvals
-  updatedAt = now
-  if state == WaitingForLock:
-    state = Active
-    expiresAt = min(lastActivityAt + 3 days, absoluteDeadline)
-  // Pending keeps openedAt + 3d; Active keeps min(lastActivityAt + 3d, absoluteDeadline)
-  emit ProposalRevised(changedAdId = adId)
-```
-
-An `AdEdited` event for an Ad that is not part of the negotiation, for a version at or below the active Proposal, or after `Closed` is ignored. An `AdEdited` while `Agreed` is ignored; the Ad is part of the locked pair.
-
-```text
-on ApproveProposal(negotiationId, proposalId, actorUserId):
-  require actorUserId in {requester.userId, target.userId}
-  require state == Active
-  require proposalId == activeProposal.id
-  if actor already has Approval for activeProposal.id:
-    return current negotiation   // idempotent no-op: no clock extension, no event
-  create Approval(proposalId, party(actorUserId))
-  lastActivityAt = now
-  updatedAt = now
-  expiresAt = min(now + 3 days, absoluteDeadline)
-  emit ProposalApproved
-  if both parties have an Approval for activeProposal:
-    freeze activeProposal; state = WaitingForLock; expiresAt = null
-    emit AgreementReached
-    hand the frozen snapshot to the Swap flow
-
-on RetractApproval(negotiationId, proposalId, actorUserId):
-  require actorUserId in {requester.userId, target.userId}
-  require state == Active
-  require proposalId == activeProposal.id
-  require actor has an Approval for activeProposal.id
-  remove the actor's Approval
-  updatedAt = now              // lastActivityAt and expiresAt are unchanged
-  emit ApprovalRetracted
-```
-
-### Expiry and system cancellation
-
-```text
-on ExpireNegotiation(negotiationId):
-  require state in {Pending, Active}
-  require expiresAt <= now
-  close(Expired); emit NegotiationExpired
-
-on CancelNegotiation(negotiationId, reason):
-  require state in {Pending, Active, WaitingForLock}
-  close(Cancelled(reason)); emit NegotiationCancelled
-```
-
-A negotiation in `WaitingForLock` or `Agreed` is not expired and is not voluntarily withdrawn; its exit is the lock result or the Swap outcome.
+- **Non-participants and invalid commands:** Any user command or query from a non-participant is rejected without revealing whether the negotiation exists. Invalid input, invalid state (including `WithdrawNegotiation` in `WaitingForLock` or `Agreed`), or invalid Ad state is rejected without side effects (except `AcceptNegotiation` on a `Locked`/`Closed` Ad, which closes the negotiation first).
+- **Ignored events:** `AdEdited` for an unrelated Ad, for `version <= activeProposal`, or while `Agreed` or `Closed` is ignored. `ExpireNegotiation` in `WaitingForLock`, `Agreed`, or `Closed` is ignored; stale lock callbacks (`proposalId != activeProposal.id` or state != `WaitingForLock`) are ignored.
+- **Terminal state:** `Closed(...)` is strictly terminal and never reopens; any later command is rejected and any later event is ignored.
 
 ## 7. Ad and Swap interactions
 

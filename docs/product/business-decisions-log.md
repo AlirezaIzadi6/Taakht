@@ -34,7 +34,6 @@ This log records why key business decisions were made or revised. For the curren
 - **Current decision:** The platform locks or holds no money. Any price difference is settled directly between the parties; escrow, internal wallet, deposits, transaction commissions, and PSP licensing are out of scope.
 - **Accepted limitation:** The platform does not guarantee off-system payment of a price difference.
 - **Previous revision (1405/07/11):** Replaced the earlier plan to mock escrow and an internal wallet.
-- **Open follow-up:** Money laundering through a fake price difference is no longer a platform intermediary risk, but whether the agreed amount in a Proposal needs a cap or flag remains open ([open-items.md](../open-items.md)).
 
 ---
 *Initial log: 1405/06/19 (2026-09-10). Last revised: 1405/07/11.*

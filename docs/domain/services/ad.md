@@ -1,6 +1,6 @@
 # Ad Domain Design
 
-This document specifies the domain model, invariants, state machine, and communication contracts for the **Ad** service in Taakht. Terms follow [ubiquitous-language.md](ubiquitous-language.md); architecture decisions follow [ADR 0017](../adr/0017-take-the-exclusive-ad-lock-in-the-ad-service.md) and [architecture-overview.md](../architecture/architecture-overview.md).
+This document specifies the domain model, invariants, state machine, and communication contracts for the **Ad** service in Taakht. Terms follow [ubiquitous-language.md](../ubiquitous-language.md); architecture decisions follow [ADR 0017](../../adr/0017-take-the-exclusive-ad-lock-in-the-ad-service.md) and [architecture-overview.md](../../architecture/architecture-overview.md).
 
 ---
 
@@ -148,7 +148,7 @@ The Ad lifecycle does not maintain a server-side `Draft` state; unsubmitted form
 
 ## 5. Exclusive Lock Mechanism (`ClaimLock`)
 
-Following [ADR 0017](../adr/0017-take-the-exclusive-ad-lock-in-the-ad-service.md), the exclusive lock ensures that when two parties agree to swap, neither Ad can be claimed by a competing negotiation, and neither Ad has been altered since both parties approved the proposal.
+Following [ADR 0017](../../adr/0017-take-the-exclusive-ad-lock-in-the-ad-service.md), the exclusive lock ensures that when two parties agree to swap, neither Ad can be claimed by a competing negotiation, and neither Ad has been altered since both parties approved the proposal.
 
 ### 5.1 Atomicity and Concurrency Control
 

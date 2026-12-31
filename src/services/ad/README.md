@@ -2,7 +2,7 @@
 
 The Ad service is the single authority and system of record for barter advertisements in Taakht. It is implemented in Go with a PostgreSQL datastore and gRPC/REST APIs.
 
-The domain design is [ad.md](../../../docs/domain/ad.md) and the Slice 1 unit test matrix is [ad.md](../../../docs/testing/ad.md). This readme covers how the service is structured and run.
+The domain design is [ad.md](../../../docs/domain/services/ad.md) and the Slice 1 unit test matrix is [ad.md](../../../docs/testing/ad.md). This readme covers how the service is structured and run.
 
 ## Ports & environment
 

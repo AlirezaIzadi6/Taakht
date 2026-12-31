@@ -64,6 +64,8 @@ Open questions that are not ADRs. Carried over from the Persian working list in 
 - Paying the locker fee with the host platform's wallet: public sources say it cannot be relied on. Keep a `LockerFeePaymentProvider` interface; a host-wallet adapter is optional and depends on the host platform allowing payments to a partner.
 - For a real platform team: is the host platform's existing chat enough, or is a deal-specific chat needed (moderation, evidence in disputes)?
 - Research on informal swap competitors (Telegram and Instagram groups, Vinted-like apps), so that "why the host platform wins" rests on evidence.
+- Price-difference cap or flag in Proposal: whether the agreed price difference needs a maximum cap or anomaly flag to limit financial abuse between parties (see [business-decisions-log.md](product/business-decisions-log.md)).
+- `TermsAccepted` event ownership: whether accepting Taakht's terms of use is owned by `AuthProvider` / host platform or a Taakht service.
 
 **Parked ideas** (pricing sub-domain, hotspots, multi-item Ads, filming, trust badge, and the user-interface questions) live in [product/parked-ideas.md](product/parked-ideas.md).
 

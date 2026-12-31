@@ -1,6 +1,6 @@
 # Swap test matrix
 
-Design-level unit matrix for the Swap module. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [swap.md](../domain/swap.md); see [README.md](README.md) for the overall testing approach.
+Design-level unit matrix for the Swap module. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [swap.md](../domain/services/swap.md); see [README.md](README.md) for the overall testing approach.
 
 Every row is a unit test against the Swap model, with test doubles for the Ad service and `DeliveryProvider`.
 

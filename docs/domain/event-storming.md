@@ -1,6 +1,6 @@
 # Event Storming: Actor, Command, Event, Policy
 
-Output of steps 2 and 3 of the Event Storming for all clusters and boundaries of the Taakht domain. Working draft: some points are marked as open.
+> **Historical / exploratory artifact (not a live spec):** This document records the output of the initial Event Storming workshop (steps 2 and 3). It is **not** maintained as an implementation reference; the authoritative behavioral specs are in [`docs/domain/services/`](services/) and the wire contracts are in `api/**/*.proto`.
 
 ---
 
@@ -14,7 +14,7 @@ Main aggregate root for the data of the items.
 | Ad owner | `PublishAd` | `AdPublished` | Matching indexes the Ad and starts looking for matches. |
 | Ad owner | `EditAd` | `AdEdited` | 1. Matching updates its index.<br>2. The Deal context invalidates all active proposals tied to the old version and creates a new proposal based on the new version.<br>3. Communication notifies the parties of the negotiations. |
 | Ad owner | `HideAd` | `AdHidden` | Matching removes the Ad from the public index. |
-| System (negotiation cap) | `HideAd` (reason: cap) | `AdHidden` + `system_hold` | *(Postponed beyond Phase 1; see [ad.md](ad.md).)* Notification to the Ad owner that the cap of 10 concurrent negotiations was reached. |
+| System (negotiation cap) | `HideAd` (reason: cap) | `AdHidden` + `system_hold` | *(Postponed beyond Phase 1; see [ad.md](services/ad.md).)* Notification to the Ad owner that the cap of 10 concurrent negotiations was reached. |
 | Admin | `SuspendAd` / `ReinstateAd` | `AdSuspended` / `AdReinstated` | `Suspended` is a state of its own, separate from `Hidden`, so the owner cannot publish the Ad again; reinstating restores the state it had before (Published or Hidden).<br>1. Matching removes the Ad from the index, like `Hidden`.<br>2. Open negotiations on the Ad that have not reached `AgreementReached` are cancelled by the system (`CancelNegotiation`, reason: suspended). A negotiation waiting for the lock and any existing Swap are not touched, because an agreement is binding.<br>3. The owner is notified. The owner can still edit the Ad (a new `AdVersion`), but cannot publish it, and can file an objection (see the Reputation & Trust cluster). |
 | System (Matching) | `FindMatches` | `MatchFound` (per pair) | Communication sends a match-suggestion notification to the owners of both Ads. |
 | System (Deal, lock) | `ClaimLock` (both Ads with the agreed version, one transaction) | `ExclusiveLockAcquired` / `ExclusiveLockRejected` (reason: `AlreadyLocked` or `VersionChanged`) | On success: both Ads become `Locked` together and leave the index.<br>On rejection: no Ad changes. `AlreadyLocked`: the negotiation is cancelled. `VersionChanged`: the negotiation stays open and a new proposal is built on the current version. |
@@ -136,7 +136,7 @@ Bookmark and watch are the same thing.
 | User | `EnableWatchNotifications` / `DisableWatchNotifications` | `WatchNotificationsEnabled` / `WatchNotificationsDisabled` | |
 | System (reacting to `AdEdited`, `AdHidden`, `AdClosed`, ...) | `DispatchNotification` | `NotificationDispatched` | Only to watchers who have notifications on. |
 
-Chat respects blocking: `SendMessage` between two blocked users is refused (see the Reputation & Trust cluster). *(Postponed beyond Phase 1; see [communication.md](communication.md).)*
+Chat respects blocking: `SendMessage` between two blocked users is refused (see the Reputation & Trust cluster). *(Postponed beyond Phase 1; see [communication.md](services/communication.md).)*
 
 ---
 

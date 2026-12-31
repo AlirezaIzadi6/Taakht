@@ -1,12 +1,12 @@
 # Reputation Domain Design
 
-This document specifies the domain model, invariants, state machines, event-store model, and communication contracts for the **Reputation** service in Taakht. Terms follow [ubiquitous-language.md](ubiquitous-language.md) and [event-storming.md](event-storming.md); architecture decisions follow [ADR 0021](../adr/0021-event-source-reputation.md), [ADR 0018](../adr/0018-run-the-swap-lifecycle-as-a-saga.md), [context-map.md](context-map.md), and [architecture-overview.md](../architecture/architecture-overview.md).
+This document specifies the domain model, invariants, state machines, event-store model, and communication contracts for the **Reputation** service in Taakht. Terms follow [ubiquitous-language.md](../ubiquitous-language.md) and [event-storming.md](../event-storming.md); architecture decisions follow [ADR 0021](../../adr/0021-event-source-reputation.md), [ADR 0018](../../adr/0018-run-the-swap-lifecycle-as-a-saga.md), [context-map.md](../context-map.md), and [architecture-overview.md](../../architecture/architecture-overview.md).
 
 ---
 
 ## 1. Overview and Responsibility
 
-The Reputation service is a **Supporting Context** implemented in **C# / .NET 10** with a **PostgreSQL** datastore, built with **Event Sourcing** ([ADR 0021](../adr/0021-event-source-reputation.md)). It records swap outcomes and penalties from Deal, accepts user-submitted abuse reports, maintains minimal rebuildable projections, and publishes reputation events.
+The Reputation service is a **Supporting Context** implemented in **C# / .NET 10** with a **PostgreSQL** datastore, built with **Event Sourcing** ([ADR 0021](../../adr/0021-event-source-reputation.md)). It records swap outcomes and penalties from Deal, accepts user-submitted abuse reports, maintains minimal rebuildable projections, and publishes reputation events.
 
 Key responsibilities:
 - **Per-User Event Stream:** Storing reputation facts in one append-only stream per user with lazy rehydration and optimistic concurrency.
@@ -36,7 +36,7 @@ Boundaries (what Reputation does **not** own):
 
 ## 3. Aggregates, Entities, Value Objects, and Invariants
 
-Reputation keeps **one event stream per user** (`stream_id = user_id`), following [ADR 0021](../adr/0021-event-source-reputation.md). Rehydrating a user's stream rebuilds `UserReputation` and the domain records on that stream.
+Reputation keeps **one event stream per user** (`stream_id = user_id`), following [ADR 0021](../../adr/0021-event-source-reputation.md). Rehydrating a user's stream rebuilds `UserReputation` and the domain records on that stream.
 
 ### 3.1 `UserReputation` (Aggregate Root / Stream Root)
 
@@ -170,11 +170,11 @@ Reputation listens to Deal's swap outcome events on `deal.events` and processes 
 
 ### 5.2 Event Store (ADR 0021)
 
-Following [ADR 0021](../adr/0021-event-source-reputation.md) and [reputation-event-store.md](../guidelines/reputation-event-store.md):
+Following [ADR 0021](../../adr/0021-event-source-reputation.md) and [reputation-event-store.md](../../guidelines/reputation-event-store.md):
 
 - Reputation stores immutable domain facts in one stream per user (`stream_id = user_id`), keyed with an expected stream version on append and a `schema_version` for non-destructive read-time upcasting.
-- Stored payloads (`CompletedSwapRecorded`, `PenaltyRecorded`, `AbuseReportRecorded`) are defined in [reputation_store_events.proto](../../api/taakht/reputation/v1/reputation_store_events.proto) alongside queryable counterparty (`other_party_user_id`) and timestamp (`occurred_at`) attributes so pair-history queries do not decode payloads.
-- Storage layout, column indexing, upcasting chains, and projection-update timing follow [reputation-event-store.md](../guidelines/reputation-event-store.md).
+- Stored payloads (`CompletedSwapRecorded`, `PenaltyRecorded`, `AbuseReportRecorded`) are defined in [reputation_store_events.proto](../../../api/taakht/reputation/v1/reputation_store_events.proto) alongside queryable counterparty (`other_party_user_id`) and timestamp (`occurred_at`) attributes so pair-history queries do not decode payloads.
+- Storage layout, column indexing, upcasting chains, and projection-update timing follow [reputation-event-store.md](../../guidelines/reputation-event-store.md).
 
 ### 5.3 Minimal Projections
 
@@ -189,7 +189,7 @@ All projections live in Reputation's database and are rebuildable from scratch b
 When an authenticated user invokes `ReportAbuse`:
 1. Validate invariants 7–9 (trimmed non-self target, valid reason/description, valid `ReportTarget`).
 2. Enforce invariant 10: check `(caller, idempotency_key)` first (returning the existing report on matching retry, or rejecting with `INVALID_ARGUMENT` on parameter mismatch) and duplicate specific-reference guards (`(caller, target_user_id, target_kind, target_reference_id)`, rejecting with `ALREADY_EXISTS`).
-3. Rehydrate `target_user_id`'s `UserReputation` stream, append `AbuseReportRecorded` at the expected version (with `reporter_user_id` as the counterparty attribute), update `abuse_reports` and `user_reputations`, and enqueue `AbuseReported` in the outbox within the same transaction. *(Forwarding to the host platform's external abuse-report system via `ReportProvider` is a no-op/stub behind the internal outbound port in Phase 1.)*
+3. Rehydrate `target_user_id`'s `UserReputation` stream, append `AbuseReportRecorded` at the expected version (with `reporter_user_id` as the counterparty attribute), update `abuse_reports` and `user_reputations`, and publish `AbuseReported`. *(Forwarding to the host platform's external abuse-report system via `ReportProvider` is a no-op/stub behind the internal outbound port in Phase 1.)*
 
 ---
 
@@ -222,11 +222,11 @@ Reputation publishes domain events to the `reputation.events` topic, partitioned
 ## 8. Alignment with Phase 1 Scope & Later Phases
 
 - **Phase 1 Implementation:**
-  - Per-user event-sourced `UserReputation` streams (`stream_id = user_id`) with lazy rehydration, optimistic concurrency, `schema_version` upcasting support, and transactional outbox.
-  - Idempotent consumption of `SwapCompleted` and `PaymentTimedOut` on `deal.events` (`CompletedSwapRecorded`, `PenaltyRecorded` with `Full`/`Half` weight, and `PenaltyApplied` outbox event).
+  - Per-user event-sourced `UserReputation` streams (`stream_id = user_id`) with lazy rehydration, optimistic concurrency, and `schema_version` upcasting support.
+  - Idempotent consumption of `SwapCompleted` and `PaymentTimedOut` on `deal.events` (`CompletedSwapRecorded`, `PenaltyRecorded` with `Full`/`Half` weight, and `PenaltyApplied`).
   - Abuse reporting and user self-reads (`ReportAbuse`, `GetReport`, `ListMyReports`, `ListMyPenalties`) with `AbuseReportRecorded`, `AbuseReported`, retry idempotency, and specific-target deduplication.
   - Minimal rebuildable projections: `user_reputations`, `penalties`, and `abuse_reports`.
-- **Postponed to Later Phases:** *(Details in [parked-ideas.md](../product/parked-ideas.md#reputation-phase-2-deliberately-deferred).)*
+- **Postponed to Later Phases:** *(Details in [parked-ideas.md](../../product/parked-ideas.md#reputation-phase-2-deliberately-deferred).)*
   - **Trust Score Calculation & Publishing (`TrustScoreUpdated`):** Calibrated scoring formula, instant-effect reporter threshold (`INSTANT_APPLIED`), and publishing `TrustScoreUpdated` for Matching ranking.
   - **Post-Deal Satisfaction Reviews (`SubmitReview`):** Collecting `ReviewSubmitted` within the post-swap review window.
   - **Admin Moderation, Objections, Waivers, & User Suspension:** `ConfirmReport`, `RejectReport`, `FileObjection`, `UpholdObjection`, `DismissObjection`, `WaivePenalty`, `SuspendUser`, and `ReinstateUser`.

@@ -1,6 +1,6 @@
 # Reputation test matrix
 
-Design-level unit matrix for the Reputation service. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [reputation.md](../domain/reputation.md); see [README.md](README.md) for the overall testing approach.
+Design-level unit matrix for the Reputation service. It is the durable team list of scenarios and expected behaviour; executable unit tests are written with the implementation. The design is [reputation.md](../domain/services/reputation.md); see [README.md](README.md) for the overall testing approach.
 
 Every row is a unit test against the Reputation domain and application handlers, with test doubles for the event store, outbox, and projection ports.
 
